@@ -167,6 +167,8 @@ class TunnelVpnService : VpnService() {
         scheduleStopTimeout(disconnectCallback)
 
         thread(name = "vpn-stop") {
+            // The TUN lives until the qWDTT process lets go of it.
+            runCatching { QwdttController.active?.stop() }
             try {
                 engine.stop()
             } catch (t: Throwable) {
@@ -182,6 +184,8 @@ class TunnelVpnService : VpnService() {
                     @Suppress("DEPRECATION")
                     stopForeground(true)
                     disconnectCallback?.invoke()
+                    // Session started from the tile: end it with its tunnel.
+                    HeadlessSessionService.requestDependentStop(this@TunnelVpnService)
                     TunnelServiceState.requestTileRefresh(this@TunnelVpnService)
                     stopSelf()
                 } catch (t: Throwable) {
@@ -226,6 +230,8 @@ class TunnelVpnService : VpnService() {
 
         startForegroundNotification()
 
+        val qwdtt = QwdttController.active
+        val rawTun = qwdtt?.tun
         val builder = Builder()
         VpnBuilder.configure(
             service = this,
@@ -235,6 +241,7 @@ class TunnelVpnService : VpnService() {
             splitTunnelingMode = Prefs.splitTunnelingMode,
             splitTunnelingPackages = Prefs.splitTunnelingPackages,
             logTag = TAG,
+            rawTun = rawTun,
         )
 
         val establishedFd = builder.establish()
@@ -244,6 +251,10 @@ class TunnelVpnService : VpnService() {
             TunnelServiceState.logCallback?.invoke("Failed to establish VPN")
             TunnelServiceState.vpnStatusCallback?.invoke(VpnStatus.CALL_FAILED)
             stopSelf()
+            return
+        }
+        if (qwdtt != null && rawTun != null) {
+            startRaw(qwdtt, establishedFd)
             return
         }
         val fd = establishedFd.detachFd()
@@ -285,6 +296,27 @@ class TunnelVpnService : VpnService() {
         startInProgress = false
         Log.i(TAG, "VPN established, fd=$fd, SOCKS5 ${SocksAuth.user}:${SocksAuth.pass}@${Prefs.socksHost}:${Prefs.socksPort}")
         updateStatus(VpnStatus.TUNNEL_ACTIVE)
+    }
+
+    /** qWDTT: the client process takes the TUN itself, there is no Xray bridge. */
+    private fun startRaw(qwdtt: QwdttController, pfd: ParcelFileDescriptor) {
+        thread(name = "qwdtt-tun") {
+            val sent = qwdtt.sendTun(pfd)
+            // The client holds its own copy of the descriptor now.
+            runCatching { pfd.close() }
+            mainHandler.post {
+                if (stopInProgress) return@post
+                startInProgress = false
+                if (sent) {
+                    isRunning = true
+                    updateStatus(VpnStatus.TUNNEL_ACTIVE)
+                } else {
+                    TunnelServiceState.logCallback?.invoke("Tunnel: client did not take the tunnel")
+                    TunnelServiceState.vpnStatusCallback?.invoke(VpnStatus.CALL_FAILED)
+                    stopSelf()
+                }
+            }
+        }
     }
 
     private fun closeRawFd(fd: Int) {

@@ -465,6 +465,17 @@ class MainActivity :
     }
 
     private fun httpProbe(host: String): Int? {
+        // qWDTT has no local SOCKS and this app is outside its own VPN, so the
+        // server checks the site from the same exit, if the tunnel is alive.
+        bypass.whitelist.tunnel.QwdttController.active?.let { qwdtt ->
+            if (!qwdtt.hasStreams) return null
+            return try {
+                corsClient.probe(host)
+            } catch (e: Exception) {
+                appendLog("Service check $host failed: ${e.message ?: e.javaClass.simpleName}")
+                null
+            }
+        }
         cc.cors.connect.api.TunnelSocksAuth.install()
         for (port in serviceCheckSocksPorts()) {
             val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, InetSocketAddress(Net.LOCALHOST, port))
@@ -906,7 +917,8 @@ class MainActivity :
     }
 
     override fun requestVpn() {
-        if (Prefs.proxyOnly) {
+        // qWDTT has no local SOCKS, so it always runs as a VPN.
+        if (Prefs.proxyOnly && bypass.whitelist.tunnel.QwdttController.active == null) {
             appendLog("Proxy only mode, skipping VPN")
             startService(Intent(this, ProxyService::class.java))
             onJoinStatus(VpnStatus.TUNNEL_ACTIVE)
@@ -1350,7 +1362,7 @@ class MainActivity :
         if (!connectLogActive) beginConnectLog()
         // Remember links joined without the Cors.Connect controller (manual
         // destinations) so the instance can be adopted once connected.
-        manualJoinLink = if (corsController == null) url else null
+        manualJoinLink = if (corsController == null && config.platform != CallPlatform.QWDTT) url else null
 
         // Belt-and-suspenders: every instance connection funnels through here
         // (list selection + hero press, the Cors.Connect auto-provision flow,
@@ -1374,10 +1386,18 @@ class MainActivity :
         activeJoinUrl = url
         logWriter.reset()
         runOnUiThread { logsFragment()?.refresh() }
-        appendLog("Loading: ${maskUrl(url)}")
+        appendLog("Loading: " + if (platform == CallPlatform.QWDTT) "qwdtt://***" else maskUrl(url))
         lastStatus = VpnStatus.CONNECTING
         mainFragment()?.onStatusChanged(VpnStatus.CONNECTING)
         mainFragment()?.onConnectedChanged(false)
+
+        if (platform == CallPlatform.QWDTT) {
+            setJoinOverlayVisible(false)
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.joinOverlayContainer, bypass.whitelist.ui.QwdttFragment.newInstance(url))
+                .commit()
+            return
+        }
 
         val headlessMode =
             Prefs.headless || platform == CallPlatform.WBSTREAM || platform == CallPlatform.DION ||
@@ -1421,6 +1441,9 @@ class MainActivity :
         }
         connected = false
         lastStatus = null
+        // Otherwise the instance (and its key) would be kept alive by heartbeats.
+        corsController?.stop()
+        corsController = null
         closeActiveHeadlessController()
         removeJoinFragment()
         setJoinOverlayVisible(false)

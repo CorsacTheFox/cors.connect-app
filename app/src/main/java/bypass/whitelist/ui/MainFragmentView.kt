@@ -766,6 +766,7 @@ class MainFragmentView(private val root: View) {
         val ctx = root.context
         val n = serviceName.lowercase()
         val res = when {
+            "основной" in n -> R.string.help_service_main
             "blink" in n -> R.string.help_service_blink
             "vk" in n || "вк" in n -> R.string.help_service_vk
             "telemost" in n || "телемост" in n || "yandex" in n -> R.string.help_service_telemost

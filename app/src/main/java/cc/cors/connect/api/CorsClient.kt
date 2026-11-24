@@ -61,7 +61,13 @@ class CorsClient(
 
     // ---- endpoints -------------------------------------------------------
 
-    fun services(): List<AppService> = AppService.parseList(request("GET", "/api/app/services"))
+    fun services(): List<AppService> = AppService.parseList(request("GET", "/api/app/services?caps=qwdtt"))
+
+    /** Round-trip in ms from the server's exit to [host], null when it is unreachable. */
+    fun probe(host: String): Int? {
+        val o = request("GET", "/api/app/probe?host=" + URLEncoder.encode(host, "UTF-8"))
+        return if (o.optBoolean("ok")) o.optInt("ms") else null
+    }
 
     fun health(): Health = Health.parse(request("GET", "/api/app/health"))
 

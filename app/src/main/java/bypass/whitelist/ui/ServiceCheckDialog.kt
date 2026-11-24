@@ -46,7 +46,12 @@ class ServiceCheckDialog : DialogFragment(R.layout.dialog_service_check) {
         view.findViewById<View>(R.id.serviceDialogClose).setOnClickListener { dismiss() }
         // The probe is a real TCP round-trip to each host:443 through the active
         // tunnel (SOCKS5 CONNECT), in both Whitelist Bypass and Xray modes.
-        view.findViewById<View>(R.id.serviceDialogNote).visibility = View.GONE
+        // With qWDTT the server does the check, and the dialog says so.
+        view.findViewById<TextView>(R.id.serviceDialogNote).apply {
+            val viaServer = bypass.whitelist.tunnel.QwdttController.active != null
+            visibility = if (viaServer) View.VISIBLE else View.GONE
+            if (viaServer) setText(R.string.services_via_server)
+        }
         if (running) {
             view.findViewById<TextView>(R.id.serviceDialogSummary).startAnimation(
                 AlphaAnimation(0.4f, 1.0f).apply {

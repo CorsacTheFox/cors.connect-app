@@ -512,11 +512,14 @@
     <string name="help_ok">Понятно</string>
     <string name="help_close">Закрыть</string>
     <string name="whitelist_bypass_row_type">WebRTC туннель</string>
-    <string name="help_whitelists_intro">Трафик идёт через видеозвонок, поэтому работает, когда у мобильного оператора включены белые списки. Медленнее обычного подключения.</string>
+    <string name="help_whitelists_intro">Работает, когда у мобильного оператора включены белые списки. Медленнее обычного подключения.</string>
     <string name="help_regular">Обычный VPN — самый быстрый вариант. Может не работать, когда оператор включил белые списки.</string>
     <string name="help_service_blink">создание звонка может занять до минуты, подождите.</string>
     <string name="help_service_vk">туннель через звонок VK, работает при белых списках. VK может попросить пройти капчу.</string>
     <string name="help_service_telemost">туннель через звонок Яндекс Телемост, работает при белых списках.</string>
     <string name="help_service_bitrix">туннель через звонок Битрикс24, работает при белых списках.</string>
     <string name="help_service_generic_call">туннель через видеозвонок, работает при белых списках.</string>
+    <string name="services_via_server">Проверено с сервера выхода: время не включает сам туннель</string>
+    <string name="help_service_main">новый метод: подключается за секунды, держит стабильное соединение и работает, когда оператор включил белые списки. Можно включать прямо из шторки. Изредка может появиться капча.</string>
+    <string name="tile_continue_in_app">Откройте приложение, чтобы продолжить подключение</string>
 </resources>

@@ -1,0 +1,5 @@
+libqwdtt.so is an unmodified build of the go_client program from
+https://github.com/SpaceNeuroX/proxy-turn-vk-android
+commit 7345d56543fc6c071f799b40f8819c4d61dbc789, GPL-3.0 (see qWDTT-GPL-3.0.txt).
+It runs as a separate process. The corresponding source is at that commit;
+build: go build -trimpath -ldflags="-s -w -checklinkname=0" (Go 1.26, GOOS=android).

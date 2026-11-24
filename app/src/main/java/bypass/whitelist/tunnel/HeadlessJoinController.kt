@@ -75,6 +75,7 @@ class HeadlessJoinController(
                 put("tunnelMode", Prefs.activeTunnelMode.relayArg)
                 put("cookiesPath", File(filesDir, BLINK_COOKIES_FILE).absolutePath)
             }
+            CallPlatform.QWDTT -> error("qWDTT runs through QwdttFragment")
             CallPlatform.VK -> error("VK headless flow uses HeadlessVkFragment for captcha UI")
         }
     }

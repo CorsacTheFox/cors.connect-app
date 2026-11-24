@@ -23,6 +23,7 @@ data class CallConfig(
         CallPlatform.DION -> "DN"
         CallPlatform.BITRIX -> "BX"
         CallPlatform.BLINK -> "BL"
+        CallPlatform.QWDTT -> "MN"
     }
 
     val platformLabel: String get() = when (platform) {
@@ -32,6 +33,7 @@ data class CallConfig(
         CallPlatform.DION -> "DION"
         CallPlatform.BITRIX -> "Bitrix24"
         CallPlatform.BLINK -> "Blink"
+        CallPlatform.QWDTT -> "Основной"
     }
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -87,6 +89,7 @@ data class CallConfig(
                 CallPlatform.DION -> "DION"
                 CallPlatform.BITRIX -> "Bitrix24"
                 CallPlatform.BLINK -> "Blink"
+                CallPlatform.QWDTT -> "Основной"
             }
             return label
         }

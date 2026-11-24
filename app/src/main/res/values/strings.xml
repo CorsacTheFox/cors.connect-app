@@ -507,11 +507,14 @@
     <string name="help_ok">Got it</string>
     <string name="help_close">Close</string>
     <string name="whitelist_bypass_row_type">WebRTC tunnel</string>
-    <string name="help_whitelists_intro">Traffic is tunneled through a video call, so it keeps working when mobile whitelists are on. Slower than a regular connection.</string>
+    <string name="help_whitelists_intro">Works when the mobile carrier has turned whitelists on. Slower than a regular connection.</string>
     <string name="help_regular">A normal VPN connection: the fastest option. May not work when the mobile operator enables whitelists.</string>
     <string name="help_service_blink">creating the call can take up to a minute, please wait.</string>
     <string name="help_service_vk">tunnels through a VK call; works under mobile whitelists. VK may ask you to solve a captcha.</string>
     <string name="help_service_telemost">tunnels through a Yandex Telemost call; works under mobile whitelists.</string>
     <string name="help_service_bitrix">tunnels through a Bitrix24 call; works under mobile whitelists.</string>
     <string name="help_service_generic_call">tunnels through a video call; works under mobile whitelists.</string>
+    <string name="services_via_server">Checked from the exit server: the time does not include the tunnel itself</string>
+    <string name="help_service_main">our new method: connects in seconds, keeps a steady connection and works when the mobile carrier turns whitelists on. Can be started from the quick settings tile. A captcha may appear once in a while.</string>
+    <string name="tile_continue_in_app">Open the app to continue connecting</string>
 </resources>

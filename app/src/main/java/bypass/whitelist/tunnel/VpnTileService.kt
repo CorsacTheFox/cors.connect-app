@@ -77,7 +77,20 @@ class VpnTileService : TileService() {
                     Log.e(TAG, "Failed to start HeadlessSessionService: ${e.message}", e)
                 }
             }
-            // Whitelist Bypass provisions an instance through the app's UI flow.
+            Prefs.connectionMode == ConnectionMode.INSTANCE && VpnService.prepare(this) == null -> {
+                try {
+                    ContextCompat.startForegroundService(
+                        this,
+                        Intent(this, HeadlessSessionService::class.java)
+                            .setAction(HeadlessSessionService.ACTION_START_CORS),
+                    )
+                    showConnecting()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to start whitelist session: ${e.message}", e)
+                    openApp(autoStart = true)
+                }
+            }
+            // No VPN consent yet: only the activity can ask for it.
             else -> openApp(autoStart = true)
         }
     }

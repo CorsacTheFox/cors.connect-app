@@ -16,6 +16,8 @@ import android.os.Looper
 import android.util.Log
 import android.widget.Toast
 import bypass.whitelist.MainActivity
+import cc.cors.connect.api.CorsClient
+import cc.cors.connect.cors.CorsInstanceController
 import bypass.whitelist.R
 import bypass.whitelist.ui.JoinFragmentHost
 import bypass.whitelist.util.LogWriter
@@ -51,6 +53,12 @@ class HeadlessSessionService : Service() {
                 stopSession(stopDependentServices = false)
                 return START_NOT_STICKY
             }
+            ACTION_START_CORS -> {
+                startForegroundNotification(getString(R.string.notification_session_connecting))
+                startCorsSession()
+                // A restarted service would have neither key nor instance.
+                return START_NOT_STICKY
+            }
             else -> {
                 startForegroundNotification(getString(R.string.notification_session_connecting))
                 startSession()
@@ -60,6 +68,93 @@ class HeadlessSessionService : Service() {
     }
 
 
+
+    // ---- whitelist session started from the quick-settings tile ----------
+
+    private var cors: CorsInstanceController? = null
+    private var qwdtt: QwdttController? = null
+
+    private fun startCorsSession() {
+        if (stopInProgress || sessionRunning) return
+        sessionRunning = true
+        logWriter.reset()
+        cors = CorsInstanceController(applicationContext, CorsClient(), object : CorsInstanceController.Host {
+            override fun onCorsStatus(text: String) = corsLog(text)
+            override fun onCorsLog(line: String) = corsLog(line)
+            override fun onCorsOutputReady(config: CallConfig) {
+                if (!sessionRunning) return
+                val link = QwdttLink.parse(config.url)
+                // Other methods need the app's own screens.
+                if (link == null) handOverToApp() else startQwdtt(link)
+            }
+            override fun onCorsNeedsTelegram() = Unit
+            override fun onCorsClaimed(username: String) = Unit
+            override fun onCorsFailed(message: String) {
+                corsLog(message)
+                stopSession(stopDependentServices = true)
+            }
+        }).also { it.start() }
+        TunnelServiceState.requestTileRefresh(this)
+    }
+
+    private fun corsLog(text: String) {
+        logWriter.append(text)
+        TunnelServiceState.logCallback?.invoke(text)
+    }
+
+    private fun startQwdtt(link: QwdttLink) {
+        val main = Handler(Looper.getMainLooper())
+        qwdtt = QwdttController(
+            applicationContext,
+            link,
+            onLog = { corsLog(it) },
+            onStatus = { status ->
+                main.post {
+                    if (!sessionRunning) return@post
+                    updateNotification(getString(status.labelRes))
+                    TunnelVpnService.instance?.updateStatus(status)
+                        ?: TunnelServiceState.vpnStatusCallback?.invoke(status)
+                    if (status == VpnStatus.CALL_FAILED) stopSession(stopDependentServices = true)
+                }
+            },
+            onCaptcha = { url -> if (url != null) main.post { if (sessionRunning) handOverToApp() } },
+            onTunReady = {
+                main.post {
+                    if (!sessionRunning) return@post
+                    if (VpnService.prepare(this) != null) {
+                        handOverToApp()
+                    } else {
+                        startService(Intent(this, TunnelVpnService::class.java))
+                    }
+                }
+            },
+        ).also { it.start() }
+    }
+
+    /** Something needs the user: stop here and offer to continue in the app. */
+    private fun handOverToApp() {
+        val open = PendingIntent.getActivity(
+            this, 5,
+            Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_AUTO_START)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        @Suppress("DEPRECATION")
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            Notification.Builder(this)
+        }
+        getSystemService(NotificationManager::class.java).notify(
+            HANDOVER_NOTIFICATION_ID,
+            builder.setContentTitle(getString(R.string.app_name))
+                .setContentText(getString(R.string.tile_continue_in_app))
+                .setSmallIcon(android.R.drawable.ic_lock_lock)
+                .setContentIntent(open).setAutoCancel(true).build(),
+        )
+        showToast(R.string.tile_continue_in_app)
+        stopSession(stopDependentServices = true)
+    }
 
     private fun startSession() {
         if (stopInProgress || sessionRunning) return
@@ -72,7 +167,8 @@ class HeadlessSessionService : Service() {
 
         val platform = config.platform
 
-        if (platform == CallPlatform.VK && !Prefs.headless) {
+        // qWDTT needs a fresh key from the panel and maybe a captcha: app only.
+        if (platform == CallPlatform.QWDTT || (platform == CallPlatform.VK && !Prefs.headless)) {
             showToast(R.string.tile_requires_headless_destination)
             safeStopSelf()
             return
@@ -239,6 +335,10 @@ class HeadlessSessionService : Service() {
         stopInProgress = true
         sessionRunning = false
         controller = null
+        cors?.stop()
+        cors = null
+        val activeQwdtt = qwdtt
+        qwdtt = null
         if (stopDependentServices) {
             TunnelVpnService.requestStop(this)
             ProxyService.requestStop(this)
@@ -247,6 +347,7 @@ class HeadlessSessionService : Service() {
             val closeDone = CountDownLatch(1)
             thread(name = "headless-controller-close") {
                 try {
+                    activeQwdtt?.stop()
                     activeController?.close()
                 } finally {
                     closeDone.countDown()
@@ -294,6 +395,8 @@ class HeadlessSessionService : Service() {
         const val ACTION_DEPENDENT_STOPPED = "bypass.whitelist.HEADLESS_DEPENDENT_STOPPED"
 
         private const val CHANNEL_ID = "headless_session_channel"
+        const val ACTION_START_CORS = "bypass.whitelist.START_CORS_SESSION"
+        private const val HANDOVER_NOTIFICATION_ID = 6
         private const val NOTIFICATION_ID = 3
         private const val TAG = "HeadlessSession"
 
@@ -336,6 +439,10 @@ class HeadlessSessionService : Service() {
 
     override fun onDestroy() {
         instance = null
+        cors?.stop()
+        cors = null
+        qwdtt?.let { q -> thread(name = "qwdtt-stop") { q.stop() } }
+        qwdtt = null
         sessionRunning = false
         stopInProgress = false
         controller = null

@@ -6,8 +6,8 @@ plugins {
 }
 
 val versionMajor = 0
-val versionMinor = 7
-val versionPatch = 3
+val versionMinor = 8
+val versionPatch = 0
 val versionBuild = System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0
 
 // Legacy builds (the "0.3" release) already shipped versionCode 1_000_000

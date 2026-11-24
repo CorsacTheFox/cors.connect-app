@@ -25,11 +25,12 @@ object VpnBuilder {
         splitTunnelingMode: SplitTunnelingMode,
         splitTunnelingPackages: Set<String>,
         logTag: String,
+        rawTun: QwdttController.Tun? = null,
     ) {
         builder.setSession(sessionName)
-            .addAddress(Vpn.ADDRESS, Vpn.PREFIX_LENGTH)
+            .addAddress(rawTun?.address ?: Vpn.ADDRESS, Vpn.PREFIX_LENGTH)
             .addRoute(Vpn.ROUTE, 0)
-            .setMtu(Vpn.MTU)
+            .setMtu(rawTun?.mtu ?: Vpn.MTU)
             // The VPN must not inherit the physical network's meteredness:
             // without this, apps on a metered (mobile) network see the tunnel
             // as metered too and throttle/background-restrict their traffic
@@ -52,7 +53,8 @@ object VpnBuilder {
 
         when (Prefs.dnsMode) {
             DnsMode.SYSTEM -> {
-                val systemDns = systemDnsServers(service)
+                // A carrier resolver is unreachable from the server's side.
+                val systemDns = rawTun?.dns ?: systemDnsServers(service)
                 if (systemDns.isNotEmpty()) {
                     for (dns in systemDns) builder.addDnsServer(dns)
                 } else {

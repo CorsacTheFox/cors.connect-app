@@ -6,10 +6,12 @@ enum class CallPlatform(val id: String, val urlMarker: String) {
     WBSTREAM("wbstream", "wbstream://"),
     DION("dion", "dion://"),
     BITRIX("bitrix", "/video/"),
-    BLINK("blink", "blink://");
+    BLINK("blink", "blink://"),
+    QWDTT("qwdtt", QwdttLink.SCHEME);
 
     companion object {
         fun fromUrl(url: String): CallPlatform = when {
+            url.trim().startsWith(QwdttLink.SCHEME, ignoreCase = true) -> QWDTT
             url.contains(DION.urlMarker) || url.contains("dion.vc/event/") -> DION
             url.contains(WBSTREAM.urlMarker) -> WBSTREAM
             url.contains("bitrix24") && url.contains(BITRIX.urlMarker) -> BITRIX
@@ -26,6 +28,7 @@ enum class CallPlatform(val id: String, val urlMarker: String) {
          */
         fun isCallLink(url: String): Boolean {
             val trimmed = url.trim()
+            if (trimmed.startsWith(QwdttLink.SCHEME, ignoreCase = true)) return QwdttLink.parse(trimmed) != null
             if (trimmed.startsWith(WBSTREAM.urlMarker, ignoreCase = true)) return true
             if (trimmed.startsWith(DION.urlMarker, ignoreCase = true)) return true
             if (trimmed.contains("bitrix24", ignoreCase = true) && trimmed.contains(BITRIX.urlMarker)) return true
