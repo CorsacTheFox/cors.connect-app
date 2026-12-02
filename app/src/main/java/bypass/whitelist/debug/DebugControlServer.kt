@@ -136,17 +136,10 @@ object DebugControlServer {
         val tunnelUp = runCatching { TunnelServiceState.isTunnelActive(ctx) }.getOrDefault(false) || xrayUp
         val anyRunning = runCatching { TunnelServiceState.isAnyTunnelComponentRunning(ctx) }.getOrDefault(false)
         val o = JSONObject()
-        o.put("mode", if (mode == ConnectionMode.XRAY) "xray" else if (Prefs.activeDestinationId.isNotEmpty()) "instance" else "whitelist")
-        o.put("running", if (xrayUp) "xray" else if (anyRunning) "whitelist" else "none")
-        if (mode == ConnectionMode.XRAY) {
-            val s = Prefs.activeXrayServer
-            o.put("target", JSONObject().put("type", "xray").put("id", s?.id ?: Prefs.xrayActiveServerId).put("name", s?.remark ?: JSONObject.NULL))
-        } else {
-            val id = Prefs.corsServiceId
-            o.put("target", JSONObject().put("type", "service").put("id", id)
-                .put("name", Prefs.corsServices.firstOrNull { it.id == id }?.name ?: JSONObject.NULL)
-                .put("destinationId", Prefs.activeDestinationId))
-        }
+        o.put("mode", mode.label.lowercase())
+        o.put("running", if (xrayUp) "xray" else if (anyRunning) "starting" else "none")
+        val s = Prefs.activeXrayServer
+        o.put("target", JSONObject().put("type", "xray").put("id", s?.id ?: Prefs.xrayActiveServerId).put("name", s?.remark ?: JSONObject.NULL))
         o.put("vpnStatus", st?.name ?: JSONObject.NULL)
         o.put("activityAlive", a != null)
         o.put("activityConnected", activityConnected)
@@ -158,37 +151,21 @@ object DebugControlServer {
     }
 
     private fun targets(): JSONObject {
-        val services = JSONArray()
-        Prefs.corsServices.forEach { services.put(JSONObject().put("id", it.id).put("name", it.name)) }
         val xray = JSONArray()
         Prefs.xraySavedServers.forEach { xray.put(JSONObject().put("id", it.id).put("name", it.remark).put("address", it.address).put("port", it.port)) }
-        return JSONObject().put("services", services).put("xray", xray)
+        return JSONObject().put("xray", xray)
     }
 
     private fun connect(q: Map<String, String>): Pair<Int, JSONObject> {
-        val svc = q["service"]
-        val xr = q["xray"]
-        val target: ConnectTarget = when {
-            svc != null -> {
-                val id = svc.toIntOrNull() ?: return err(400, "bad service id")
-                ConnectTarget.WhitelistBypass(id, Prefs.corsServices.firstOrNull { it.id == id }?.name ?: "")
-            }
-            xr != null -> ConnectTarget.Xray(Prefs.xraySavedServers.firstOrNull { it.id == xr } ?: return err(404, "unknown xray id"))
-            else -> return err(400, "need ?service= or ?xray=")
-        }
+        val xr = q["xray"] ?: return err(400, "need ?xray=")
+        val target: ConnectTarget = ConnectTarget.Xray(Prefs.xraySavedServers.firstOrNull { it.id == xr } ?: return err(404, "unknown xray id"))
         // Same Prefs side effects as MainFragment.onEntrySelected.
         when (target) {
-            is ConnectTarget.WhitelistBypass -> {
-                Prefs.corsServiceId = target.serviceId
-                Prefs.activeDestinationId = ""
-                Prefs.connectionMode = ConnectionMode.INSTANCE
-            }
             is ConnectTarget.Xray -> {
                 Prefs.xrayAutoBest = false
                 Prefs.xrayActiveServerId = target.server.id
                 Prefs.connectionMode = ConnectionMode.XRAY
             }
-            else -> {}
         }
         lastError = null
         captchaUrl = null

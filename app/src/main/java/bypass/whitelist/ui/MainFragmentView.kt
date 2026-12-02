@@ -36,8 +36,11 @@ class MainFragmentView(private val root: View) {
         /** How often the visible pings are re-measured (connected view + list). */
         private const val PING_REFRESH_MS = 10_000L
 
-        /** [pingCache] key for the Whitelist Bypass row / connected route ping. */
-        private const val WHITELIST_PING_KEY = "__whitelist_bypass__"
+        /** A failed probe keeps the last good ping if it is at most this old. */
+        private const val PING_KEEP_GOOD_MS = 120_000L
+
+        /** Remark marker of the subscription's CDN bypass servers ("🛡 При ограничениях (CDN)"). */
+        private const val RESTRICTED_MARKER = "При ограничениях"
 
         const val CONNECT_LOG_MAX_LINES = 200
 
@@ -103,7 +106,6 @@ class MainFragmentView(private val root: View) {
     var onServiceCheckPressed: Callback? = null
     var onEntrySelected: ParamCallback<ConnectTarget>? = null
     var onEntryLongPressed: ParamCallback<ConnectTarget>? = null
-    var onQuickTunnelModeClicked: Callback? = null
     var onQuickSplitClicked: Callback? = null
     var onQuickDnsClicked: Callback? = null
     var onQuickBotClicked: Callback? = null
@@ -161,27 +163,6 @@ class MainFragmentView(private val root: View) {
     private val speedInFlight = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private var heroConnected = false
 
-    /**
-     * Ping target for the Whitelist Bypass entry — it has no Xray address:port
-     * of its own. We tcping the exact endpoint the app reaches the backend
-     * through (the Yandex Cloud Function proxy in default builds), so the RTT
-     * reflects real Whitelist Bypass availability, not a host we never hit
-     * directly. Derived from [BuildConfig.CORS_BASE_URL].
-     */
-    private val whitelistPingHost: String by lazy {
-        runCatching { URL(BuildConfig.CORS_BASE_URL).host }
-            .getOrNull()?.takeIf { it.isNotBlank() } ?: "functions.yandexcloud.net"
-    }
-    private val whitelistPingPort: Int by lazy {
-        runCatching { URL(BuildConfig.CORS_BASE_URL) }.getOrNull()?.let {
-            when {
-                it.port != -1 -> it.port
-                it.protocol.equals("http", ignoreCase = true) -> 80
-                else -> 443
-            }
-        } ?: 443
-    }
-
     private var collapsedToActive: Boolean = false
     private var currentServers: List<XrayServer> = emptyList()
     private var activeServerId: String = ""
@@ -189,6 +170,9 @@ class MainFragmentView(private val root: View) {
     /** TCP ping cache: server id → RTT ms (-1 = timeout), see [bindPing]. */
     private val pingCache = mutableMapOf<String, Int>()
     private val pingInFlight = mutableSetOf<String>()
+    /** Last successful ping per key (RTT ms, epoch ms) and consecutive failures — see [measurePingAsync]. */
+    private val lastGoodPing = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
+    private val pingFailStreak = java.util.concurrent.ConcurrentHashMap<String, Int>()
     /** Real-delay probes each spin up a throwaway core — cap the parallelism. */
     private val pingExecutor = java.util.concurrent.Executors.newFixedThreadPool(12)
     /** Last row [TextView] and host:port bound per ping key — drives [refreshVisiblePings]. */
@@ -217,7 +201,8 @@ class MainFragmentView(private val root: View) {
             onHeroPressed?.invoke()
         }
         pingButton.setOnClickListener { onServiceCheckPressed?.invoke() }
-        quickChipTunnel.setOnClickListener { onQuickTunnelModeClicked?.invoke() }
+        // The tunnel-mode chip belonged to the removed call-based methods.
+        quickChipTunnel.visibility = View.GONE
         quickChipSplit.setOnClickListener { onQuickSplitClicked?.invoke() }
         quickChipDns.setOnClickListener { onQuickDnsClicked?.invoke() }
         quickChipBot.setOnClickListener { onQuickBotClicked?.invoke() }
@@ -251,10 +236,11 @@ class MainFragmentView(private val root: View) {
     fun bindXrayServers(servers: List<XrayServer>, activeId: String) {
         currentServers = servers
         activeServerId = activeId
-        // Drop cache entries for servers that no longer exist (but keep the
-        // fixed Whitelist Bypass ping — it has no XrayServer backing it).
-        val liveIds = servers.map { it.id }.toSet() + whitelistTargets().map { whitelistPingKey(it.serviceId) }
+        // Drop cache entries for servers that no longer exist.
+        val liveIds = servers.map { it.id }.toSet()
         pingCache.keys.retainAll(liveIds)
+        lastGoodPing.keys.retainAll(liveIds)
+        pingFailStreak.keys.retainAll(liveIds)
         pingViews.keys.retainAll(liveIds)
         pingTargets.keys.retainAll(liveIds)
         pingServers.keys.retainAll(liveIds)
@@ -346,18 +332,13 @@ class MainFragmentView(private val root: View) {
     /** City headline + exit endpoint from the currently selected connect target. */
     private fun applyRouteTarget() {
         val context = root.context
-        if (Prefs.connectionMode == ConnectionMode.XRAY) {
-            val server = Prefs.activeXrayServer
-            if (server != null) {
-                routeCity.text = styledName(server.remark)
-                routeExitValue.text = server.address
-            } else {
-                routeCity.text = context.getString(R.string.status_headline_disconnected)
-                routeExitValue.text = "—"
-            }
+        val server = Prefs.activeXrayServer
+        if (server != null) {
+            routeCity.text = styledName(server.remark)
+            routeExitValue.text = server.address
         } else {
-            routeCity.text = selectedWhitelistTitle()
-            routeExitValue.text = "cors.connect"
+            routeCity.text = context.getString(R.string.status_headline_disconnected)
+            routeExitValue.text = "—"
         }
         routeDeviceValue.text = deviceNetworkLabel()
     }
@@ -390,22 +371,18 @@ class MainFragmentView(private val root: View) {
     }
 
     private fun activePingText(): String {
-        val key = if (Prefs.connectionMode == ConnectionMode.XRAY) Prefs.xrayActiveServerId
-                  else whitelistPingKey(effectiveServiceId())
+        val key = Prefs.xrayActiveServerId
         val rtt = pingCache[key] ?: return root.context.getString(R.string.ping_measuring)
         return if (rtt >= 0) root.context.getString(R.string.ping_ms, rtt)
         else root.context.getString(R.string.ping_timeout)
     }
 
-    // The "Whitelist Bypass" row is always present, so there's always at
-    // least one selectable entry — the "nothing to pick" empty state
-    // (status_detail_no_calls) can't happen anymore.
     private fun disconnectedDetailText(): String = root.context.getString(R.string.status_detail_pick_call)
 
     fun bindStatus(status: VpnStatus) {
         val labelRes = status.labelRes
         statusDetail.text = if (status == VpnStatus.PORT_BUSY) {
-            root.context.getString(labelRes, Prefs.socksPort)
+            root.context.getString(labelRes, Prefs.xraySocksPort)
         } else {
             root.context.getString(labelRes)
         }
@@ -416,22 +393,13 @@ class MainFragmentView(private val root: View) {
     }
 
     /**
-     * The amber "authorization required" line under the "Connected"
-     * headline. Shown whenever the tunnel is up but no Cors.Connect session
-     * exists (anonymous temp instance); disappears the moment a subscription
-     * sign-in fills [Prefs.corsUsername]. Also called from
-     * [MainFragment.onXrayServersChanged] so a sign-in mid-session hides it
-     * without waiting for the next connect.
+     * The amber "authorization required" line belonged to the removed
+     * anonymous whitelist instances (5-minute cap); Xray servers have no such
+     * limit, so it stays hidden.
      */
     fun updateAuthHint() {
-        // Only meaningful for the Whitelist Bypass flow (anonymous temp
-        // instance) — an Xray server carries no 5-minute cap. Shown while the
-        // tunnel is up / coming up without a Cors.Connect sign-in.
-        val show = collapsedToActive &&
-            Prefs.connectionMode == ConnectionMode.INSTANCE &&
-            Prefs.corsUsername.isBlank()
-        authHint.visibility = if (show) View.VISIBLE else View.GONE
-        authHintBotLink.visibility = if (show) View.VISIBLE else View.GONE
+        authHint.visibility = View.GONE
+        authHintBotLink.visibility = View.GONE
     }
 
     fun setStats(uptimeText: String, mode: String) {
@@ -517,15 +485,11 @@ class MainFragmentView(private val root: View) {
     }
 
     /**
-     * Merged list: the single fixed "Whitelist Bypass" entry (always first —
-     * see [ConnectTarget.WhitelistBypass]), followed by any manually added
-     * call links ([ConnectTarget.Instance] — VK / Telemost / WB Stream / DION,
-     * added via the same "add" sheet as Xray servers, see
-     * [AddXraySubscriptionSheet]), followed by the imported Xray servers.
-     * Selecting Whitelist Bypass runs its entire connection flow
-     * (auto-provision + join) as one action once the hero button is pressed
-     * (see [bypass.whitelist.MainActivity.onConnectPressed]); a manual call
-     * link instead joins that exact link directly.
+     * Server list: subscription servers whose remark contains
+     * [RESTRICTED_MARKER] (the CDN bypass, "🛡 При ограничениях (CDN)") are
+     * highlighted in their own section on top; the rest follow under the
+     * regular section with the "auto (best)" row. Servers whose ping failed go
+     * to the collapsed "Unavailable" section.
      */
     private fun renderList() {
         callsList.removeAllViews()
@@ -536,21 +500,20 @@ class MainFragmentView(private val root: View) {
             pingCache[it.id] != -1 && speedCache[it.id] != -1.0
         }
         if (unavailable.any { it.id == activeId }) unavailableExpanded = true
-        val entries: List<ConnectTarget> = whitelistTargets() +
-            Prefs.savedDestinations.map { ConnectTarget.Instance(it) } +
-            available.map { ConnectTarget.Xray(it) }
+        val (restricted, regular) = available.partition { isRestrictedBypass(it) }
+        val entries: List<ConnectTarget> = (restricted + regular).map { ConnectTarget.Xray(it) }
         val visibleEntries = if (collapsedToActive) {
             (entries + unavailable.map { ConnectTarget.Xray(it) }).filter { isActiveEntry(it) }
         } else {
             entries
         }
-        val autoBefore = visibleEntries.indexOfFirst { it is ConnectTarget.Xray }
+        val autoBefore = visibleEntries.indexOfFirst { it is ConnectTarget.Xray && !isRestrictedBypass(it.server) }
         emptyCta.visibility = View.GONE
         callsList.visibility = View.VISIBLE
         val inflater = LayoutInflater.from(root.context)
         callsList.visibility = if (showConnectedCard) View.GONE else View.VISIBLE
         val sectioned = !showConnectedCard && !collapsedToActive
-        if (sectioned && visibleEntries.firstOrNull()?.let { it !is ConnectTarget.Xray } == true) {
+        if (sectioned && restricted.isNotEmpty()) {
             callsList.addView(buildSectionHeader(R.string.section_whitelists, first = true) { showWhitelistHelp() })
         }
         visibleEntries.forEachIndexed { index, target ->
@@ -562,9 +525,7 @@ class MainFragmentView(private val root: View) {
             val row = inflater.inflate(R.layout.item_call_row, if (inCard) connectedServerSlot else callsList, false)
             row.clipToOutline = true
             when (target) {
-                is ConnectTarget.WhitelistBypass -> bindWhitelistBypassRow(row, target, isActive = isActiveEntry(target))
                 is ConnectTarget.Xray -> bindServerRow(row, target.server, isActive = isActiveEntry(target))
-                is ConnectTarget.Instance -> bindDestinationRow(row, target.config, isActive = isActiveEntry(target))
             }
             row.setOnClickListener { onEntrySelected?.invoke(target) }
             row.setOnLongClickListener {
@@ -601,42 +562,15 @@ class MainFragmentView(private val root: View) {
             }
         }
         if ((mainListScroll.layoutParams as LinearLayout.LayoutParams).weight == 0f) mainListScroll.post { fitListToContent() }
-        // Whitelist Bypass has no node-load line — match the server rows' height.
-        val wlCount = if (showConnectedCard) 0 else visibleEntries.count { it is ConnectTarget.WhitelistBypass }
-        val wlOffset = if (sectioned && wlCount > 0) 1 else 0
-        // Reference = first real server row (skip section header + auto row).
-        val refIndex = (0 until callsList.childCount).firstOrNull { i ->
-            i >= wlOffset + wlCount && callsList.getChildAt(i).id == R.id.callRow && callsList.getChildAt(i).findViewById<View>(R.id.rowLoadRow) != null
-        }
-        if (wlCount > 0 && refIndex != null) {
-            val ref = callsList.getChildAt(refIndex)
-            val w = callsList.width.takeIf { it > 0 } ?: (root.width - 2 * (16 * root.resources.displayMetrics.density).toInt())
-            if (w > 0) {
-                ref.measure(
-                    View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                )
-                for (i in wlOffset until wlOffset + wlCount) callsList.getChildAt(i).minimumHeight = ref.measuredHeight
-            }
-        }
     }
 
-    /**
-     * Only one entry can be "active" (selected as the hero button's connect
-     * target) at a time — Whitelist Bypass and an Xray server can't both be
-     * selected simultaneously, since [Prefs.connectionMode] picks exactly one
-     * of them to actually connect. Both halves are read from Prefs live (not
-     * the cached fields) so a selection write is reflected by the next
-     * [renderList] no matter which path triggered it.
-     */
+    /** The subscription's CDN bypass server ("🛡 При ограничениях (CDN)"). */
+    private fun isRestrictedBypass(server: XrayServer): Boolean =
+        server.remark.contains(RESTRICTED_MARKER, ignoreCase = true)
+
+    /** Only one entry can be "active" (the hero button's connect target) at a time. */
     private fun isActiveEntry(target: ConnectTarget): Boolean = when (target) {
-        is ConnectTarget.WhitelistBypass ->
-            Prefs.connectionMode == ConnectionMode.INSTANCE && Prefs.activeDestinationId.isBlank() &&
-                target.serviceId == effectiveServiceId()
-        is ConnectTarget.Xray -> Prefs.connectionMode == ConnectionMode.XRAY && !Prefs.xrayAutoBest &&
-            target.server.id == Prefs.xrayActiveServerId
-        is ConnectTarget.Instance ->
-            Prefs.connectionMode == ConnectionMode.INSTANCE && target.config.id == Prefs.activeDestinationId
+        is ConnectTarget.Xray -> !Prefs.xrayAutoBest && target.server.id == Prefs.xrayActiveServerId
     }
 
     /** Lowest measured real delay among the servers, or null if none answered yet. */
@@ -748,40 +682,12 @@ class MainFragmentView(private val root: View) {
 
     private fun showWhitelistHelp() {
         val ctx = root.context
-        val names = Prefs.corsServices.map { it.name }.ifEmpty { listOf("") }
-        val body = buildString {
-            append(ctx.getString(R.string.help_whitelists_intro))
-            names.mapNotNull { serviceHelp(it) }.distinct().forEach { append("\n\n").append(it) }
-        }
-        onHelpRequested?.invoke(ctx.getString(R.string.section_whitelists), body)
+        onHelpRequested?.invoke(ctx.getString(R.string.section_whitelists), ctx.getString(R.string.help_whitelists_intro))
     }
 
     private fun showRegularHelp() {
         val ctx = root.context
         onHelpRequested?.invoke(ctx.getString(R.string.section_regular), ctx.getString(R.string.help_regular))
-    }
-
-    /** Short per-service hint (shown in the section help and on long-press of a service row). */
-    fun serviceHelp(serviceName: String): String? {
-        val ctx = root.context
-        val n = serviceName.lowercase()
-        val res = when {
-            "основной" in n -> R.string.help_service_main
-            "blink" in n -> R.string.help_service_blink
-            "vk" in n || "вк" in n -> R.string.help_service_vk
-            "telemost" in n || "телемост" in n || "yandex" in n -> R.string.help_service_telemost
-            "bitrix" in n || "битрикс" in n -> R.string.help_service_bitrix
-            "wb" in n || "dion" in n -> R.string.help_service_generic_call
-            else -> return null
-        }
-        val label = serviceName.ifBlank { ctx.getString(R.string.connection_type_whitelist_bypass) }
-        return label + " — " + ctx.getString(res)
-    }
-
-    fun showServiceHelp(serviceName: String) {
-        val ctx = root.context
-        val body = serviceHelp(serviceName) ?: ctx.getString(R.string.help_whitelists_intro)
-        onHelpRequested?.invoke(whitelistTitle(serviceName), body)
     }
 
     private fun buildUnavailableDivider(count: Int): View {
@@ -797,97 +703,6 @@ class MainFragmentView(private val root: View) {
                 renderList()
             }
         }
-    }
-
-    /**
-     * One "Whitelist bypass (<service>)" row per enabled backend service
-     * (cached in [Prefs.corsServices], refreshed by [refreshServices]). With
-     * no list yet, a single row that uses the server's default service.
-     */
-    private fun whitelistTargets(): List<ConnectTarget.WhitelistBypass> {
-        val services = Prefs.corsServices
-        if (services.isEmpty()) return listOf(ConnectTarget.WhitelistBypass())
-        return services.map { ConnectTarget.WhitelistBypass(it.id, it.name) }
-    }
-
-    /** The selected service, falling back to the first one when the pick vanished. */
-    private fun effectiveServiceId(): Int {
-        val services = Prefs.corsServices
-        if (services.isEmpty()) return 0
-        val id = Prefs.corsServiceId
-        return if (services.any { it.id == id }) id else services.first().id
-    }
-
-    private fun whitelistPingKey(serviceId: Int) = "$WHITELIST_PING_KEY:$serviceId"
-
-    private fun whitelistTitle(serviceName: String): String {
-        val base = root.context.getString(R.string.connection_type_whitelist_bypass)
-        return if (serviceName.isBlank()) base else "$base ($serviceName)"
-    }
-
-    private fun selectedWhitelistTitle(): String {
-        val id = effectiveServiceId()
-        return whitelistTitle(Prefs.corsServices.firstOrNull { it.id == id }?.name.orEmpty())
-    }
-
-    @Volatile private var servicesFetchInFlight = false
-
-    /** Pulls the backend service list off the main thread; re-renders on change. */
-    fun refreshServices() {
-        if (servicesFetchInFlight) return
-        servicesFetchInFlight = true
-        pingExecutor.execute {
-            val fresh = runCatching { cc.cors.connect.api.CorsClient().services() }.getOrNull()
-            mainHandler.post {
-                servicesFetchInFlight = false
-                if (fresh == null || fresh == Prefs.corsServices) return@post
-                Prefs.corsServices = fresh
-                if (fresh.isNotEmpty() && fresh.none { it.id == Prefs.corsServiceId }) {
-                    Prefs.corsServiceId = fresh.first().id
-                }
-                renderList()
-                applyRouteTarget()
-            }
-        }
-    }
-
-    private fun bindWhitelistBypassRow(row: View, target: ConnectTarget.WhitelistBypass, isActive: Boolean) {
-        val context = row.context
-        val nameView = row.findViewById<TextView>(R.id.rowName)
-        val linkView = row.findViewById<TextView>(R.id.rowLink)
-        val protocolView = row.findViewById<TextView>(R.id.rowProtocol)
-        val statusDot = row.findViewById<View>(R.id.rowStatusDot)
-
-        // Same card layout as the server rows: icon · name · detail line · ping.
-        nameView.text = target.serviceName.ifBlank { context.getString(R.string.connection_type_whitelist_bypass) }
-        row.findViewById<TextView>(R.id.rowFlag).apply { text = "📡"; visibility = View.VISIBLE }
-        protocolView.text = context.getString(R.string.whitelist_bypass_row_type)
-        protocolView.visibility = View.VISIBLE
-        linkView.visibility = View.GONE
-        // No Xray address of its own — tcping the Cors.Connect backend instead.
-        val pingView = row.findViewById<TextView>(R.id.rowPing)
-        pingView.visibility = View.VISIBLE
-        bindPing(pingView, whitelistPingKey(target.serviceId), whitelistPingHost, whitelistPingPort)
-
-        applyRowActiveState(row, nameView, linkView, protocolView, statusDot, isActive, context)
-    }
-
-    /** A manually added call link (VK / Telemost / WB Stream / DION) — see [ConnectTarget.Instance]. */
-    private fun bindDestinationRow(row: View, config: bypass.whitelist.tunnel.CallConfig, isActive: Boolean) {
-        val context = row.context
-        val nameView = row.findViewById<TextView>(R.id.rowName)
-        val linkView = row.findViewById<TextView>(R.id.rowLink)
-        val protocolView = row.findViewById<TextView>(R.id.rowProtocol)
-        val statusDot = row.findViewById<View>(R.id.rowStatusDot)
-
-        nameView.text = config.name
-        row.findViewById<TextView>(R.id.rowFlag).apply { text = "🔗"; visibility = View.VISIBLE }
-        protocolView.text = config.platformLabel
-        linkView.visibility = View.GONE
-        // No host:port to tcping — this is a call link, not an Xray server.
-        row.findViewById<TextView>(R.id.rowPing).visibility = View.GONE
-
-        applyRowActiveState(row, nameView, linkView, protocolView, statusDot, isActive, context)
     }
 
     private fun bindServerRow(row: View, server: XrayServer, isActive: Boolean) {
@@ -991,11 +806,25 @@ class MainFragmentView(private val root: View) {
                 else XrayEngine.measureServerDelay(server, root.context.filesDir.resolve("xray"))
             } else measurePing(host, port)
             val prev = pingCache[key]
-            pingCache[key] = rtt ?: -1
+            // One failed probe doesn't demote a server that answered recently:
+            // keep its last good value until two failures in a row (CDN
+            // servers drop single probes now and then).
+            val now = System.currentTimeMillis()
+            val shown: Int = if (rtt != null) {
+                pingFailStreak.remove(key)
+                lastGoodPing[key] = rtt to now
+                rtt
+            } else {
+                val fails = (pingFailStreak[key] ?: 0) + 1
+                pingFailStreak[key] = fails
+                val good = lastGoodPing[key]
+                if (fails < 2 && good != null && now - good.second <= PING_KEEP_GOOD_MS) good.first else -1
+            }
+            pingCache[key] = shown
             mainHandler.post {
                 pingInFlight.remove(key)
                 if (key in pingServers) {
-                    val flipped = (prev == -1) != (rtt == null)
+                    val flipped = (prev == -1) != (shown == -1)
                     val switched = applyAutoBest()
                     if (flipped || switched || Prefs.xrayAutoBest) {
                         renderList()
@@ -1009,7 +838,7 @@ class MainFragmentView(private val root: View) {
                 // the row currently bound to this key, not the one we started with.
                 val view = pingViews[key] ?: linkView
                 if (view != null && view.isAttachedToWindow && view.visibility == View.VISIBLE) {
-                    applyPingText(view, rtt ?: -1)
+                    applyPingText(view, shown)
                 }
                 refreshRoutePing()
             }
@@ -1051,7 +880,6 @@ class MainFragmentView(private val root: View) {
      * Called from the fragment's onResume; paired with [stopPingUpdates].
      */
     fun startPingUpdates() {
-        refreshServices()
         mainHandler.removeCallbacks(pingRefreshRunnable)
         mainHandler.postDelayed(pingRefreshRunnable, PING_REFRESH_MS)
         refreshNodeLoad()

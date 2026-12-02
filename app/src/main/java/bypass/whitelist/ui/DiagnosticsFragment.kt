@@ -24,7 +24,7 @@ import java.lang.ref.WeakReference
 
 /**
  * Debug screen: active probes through the local SOCKS inbound plus an
- * automatic connect/probe/disconnect cycle over every whitelist service.
+ * automatic connect/probe/disconnect cycle over every Xray server.
  * State lives in [DiagState] so it survives leaving/reopening the screen.
  */
 class DiagnosticsFragment : Fragment(R.layout.fragment_diagnostics) {
@@ -134,19 +134,19 @@ object DiagState {
         synchronized(this) { autoRows.clear() }
         autoThread = Thread {
             try {
-                val services = Prefs.corsServices.ifEmpty { listOf(cc.cors.connect.api.AppService(0, "default")) }
-                for (svc in services) {
+                val servers = Prefs.xraySavedServers
+                for (svc in servers) {
                     if (!autoRunning) break
-                    val row = AutoRow("${svc.name} (#${svc.id})")
+                    val row = AutoRow(svc.remark)
                     synchronized(this) { autoRows.add(row) }
-                    autoStage = "${svc.name}: wait idle"
+                    autoStage = "${svc.remark}: wait idle"
                     waitIdle(hostRef, ctx)
-                    autoStage = "${svc.name}: connecting"
+                    autoStage = "${svc.remark}: connecting"
                     onMain {
-                        Prefs.corsServiceId = svc.id
-                        Prefs.activeDestinationId = ""
-                        Prefs.connectionMode = bypass.whitelist.tunnel.ConnectionMode.INSTANCE
-                        hostRef.get()?.onConnectPressed(ConnectTarget.WhitelistBypass(svc.id, svc.name))
+                        Prefs.xrayAutoBest = false
+                        Prefs.xrayActiveServerId = svc.id
+                        Prefs.connectionMode = bypass.whitelist.tunnel.ConnectionMode.XRAY
+                        hostRef.get()?.onConnectPressed(ConnectTarget.Xray(svc))
                     }
                     val t0 = System.currentTimeMillis()
                     var captchaSince = 0L
@@ -166,13 +166,13 @@ object DiagState {
                     if (outcome == "ok") {
                         row.connectMs = System.currentTimeMillis() - t0
                         Thread.sleep(1500)
-                        autoStage = "${svc.name}: probing"
+                        autoStage = "${svc.remark}: probing"
                         row.probe = runProbeBlocking()
                         if (row.probe?.allOk != true) row.error = "probe failed"
                     } else {
                         row.error = outcome
                     }
-                    autoStage = "${svc.name}: disconnecting"
+                    autoStage = "${svc.remark}: disconnecting"
                     onMain { hostRef.get()?.onDisconnectPressed() }
                     Thread.sleep(2000)
                 }
@@ -198,7 +198,7 @@ object DiagState {
         val t0 = System.currentTimeMillis()
         while (System.currentTimeMillis() - t0 < 30_000) {
             val running = ctx?.let { TunnelServiceState.isAnyTunnelComponentRunning(it) } ?: false
-            val portsFree = PortGuard.isPortAvailable(Prefs.socksPort) && PortGuard.isPortAvailable(Prefs.xraySocksPort)
+            val portsFree = PortGuard.isPortAvailable(Prefs.xraySocksPort)
             val st = onMain { hostRef.get()?.currentStatus() }
             if (!running && portsFree && st != VpnStatus.STOPPING) return
             Thread.sleep(500)

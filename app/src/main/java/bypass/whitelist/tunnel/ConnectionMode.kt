@@ -1,15 +1,10 @@
 package bypass.whitelist.tunnel
 
 /**
- * Type of a connection entry in the unified Main screen list: the existing
- * on-demand "instance/call" flow (join a generated call, tunnel over it,
- * shown to the user as "Whitelist Bypass"), or a standard Xray connection to
- * an imported server. There's no separate mode switcher anymore — this only
- * tags which of [bypass.whitelist.util.Prefs.activeDestination] /
- * [bypass.whitelist.util.Prefs.activeXrayServer] is the currently selected
- * "active" entry.
+ * Type of the selected connection entry in the Main screen list. Only
+ * standard Xray connections remain (the call-based "Whitelist Bypass" flow
+ * was removed in 0.9.0; the CDN bypass is now a regular subscription server).
  */
 enum class ConnectionMode(val label: String) {
-    INSTANCE("Whitelist Bypass"),
     XRAY("Xray"),
 }

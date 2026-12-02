@@ -16,7 +16,7 @@ import bypass.whitelist.util.Prefs
 
 /**
  * Quick-settings tile: one tap reconnects the *last used* connection
- * (Xray server, saved instance or Whitelist Bypass) or disconnects whatever
+ * (Xray server) or disconnects whatever
  * is running. The tile shows the target name and the current state.
  */
 @RequiresApi(Build.VERSION_CODES.N)
@@ -52,7 +52,7 @@ class VpnTileService : TileService() {
 
     private fun connectLast() {
         when {
-            Prefs.connectionMode == ConnectionMode.XRAY && lastXrayServer() != null -> {
+            lastXrayServer() != null -> {
                 val server = lastXrayServer()!!
                 Prefs.xrayActiveServerId = server.id
                 if (VpnService.prepare(this) != null) {
@@ -68,27 +68,6 @@ class VpnTileService : TileService() {
                     return
                 }
                 showConnecting()
-            }
-            Prefs.connectionMode == ConnectionMode.INSTANCE && Prefs.activeDestination != null -> {
-                try {
-                    ContextCompat.startForegroundService(this, Intent(this, HeadlessSessionService::class.java))
-                    showConnecting()
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to start HeadlessSessionService: ${e.message}", e)
-                }
-            }
-            Prefs.connectionMode == ConnectionMode.INSTANCE && VpnService.prepare(this) == null -> {
-                try {
-                    ContextCompat.startForegroundService(
-                        this,
-                        Intent(this, HeadlessSessionService::class.java)
-                            .setAction(HeadlessSessionService.ACTION_START_CORS),
-                    )
-                    showConnecting()
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to start whitelist session: ${e.message}", e)
-                    openApp(autoStart = true)
-                }
             }
             // No VPN consent yet: only the activity can ask for it.
             else -> openApp(autoStart = true)
@@ -111,27 +90,19 @@ class VpnTileService : TileService() {
     }
 
     private fun stopAll() {
-        HeadlessSessionService.requestStop(this)
-        TunnelVpnService.requestStop(this)
         XrayVpnService.requestStop(this)
-        ProxyService.requestStop(this)
         render(Tile.STATE_INACTIVE, getString(R.string.tile_disconnected))
     }
 
     private fun showConnecting() = render(Tile.STATE_ACTIVE, getString(R.string.tile_connecting))
 
     /** Name of what a tap would connect to / is connected to. */
-    private fun targetName(): String = when {
-        Prefs.connectionMode == ConnectionMode.XRAY -> lastXrayServer()?.remark
-        else -> Prefs.activeDestination?.name ?: getString(R.string.tile_whitelist_bypass)
-    } ?: getString(R.string.app_name)
+    private fun targetName(): String = lastXrayServer()?.remark ?: getString(R.string.app_name)
 
     private fun updateTile() {
         when {
             TunnelServiceState.isTunnelActive(this) ->
                 render(Tile.STATE_ACTIVE, getString(R.string.tile_active))
-            TunnelServiceState.isHeadlessSessionRunning(this) ->
-                render(Tile.STATE_ACTIVE, getString(R.string.tile_connecting))
             else -> render(Tile.STATE_INACTIVE, getString(R.string.tile_disconnected))
         }
     }

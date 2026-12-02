@@ -39,22 +39,3 @@ CORS_APP_TOKEN=REPLACE_WITH_WB_APP_TOKEN
 # a real bot; link-auth (the primary sign-in path) is unaffected.
 CORS_TG_BOT=REPLACE_WITH_TELEGRAM_BOT_USERNAME
 
-# ---- VK relay fallback (see VkLinkFallback.kt + CorsInstanceController.kt) ----
-# Last-resort way to fetch the Whitelist Bypass link when the backend above
-# is completely unreachable (some carrier whitelists block it but leave
-# api.vk.com open) — see vk_relay.py on the server for the other half of this.
-
-# VK community ("group") access token with the "messages" right. NOTE: unlike
-# CORS_APP_TOKEN above, this is a LIVE credential — whoever holds it can also
-# *send* messages as the bot, not just read. Never give this the same
-# treatment as a static shared secret; keep it out of source entirely.
-# Behavior when unset: the VK fallback is disabled; "Auto" link method
-# behaves exactly like "Server only".
-VK_COMMUNITY_TOKEN=
-
-# Numeric VK user id of the community admin the relay link is sent to (must
-# match WB_VK_RELAY_PEER_ID on the server — see config.py).
-VK_RELAY_PEER_ID=
-
-# VK API version used for the fallback's HTTP calls. Rarely needs changing.
-VK_API_VERSION=5.199

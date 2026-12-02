@@ -61,13 +61,6 @@ class CorsClient(
 
     // ---- endpoints -------------------------------------------------------
 
-    fun services(): List<AppService> = AppService.parseList(request("GET", "/api/app/services?caps=qwdtt"))
-
-    /** Round-trip in ms from the server's exit to [host], null when it is unreachable. */
-    fun probe(host: String): Int? {
-        val o = request("GET", "/api/app/probe?host=" + URLEncoder.encode(host, "UTF-8"))
-        return if (o.optBoolean("ok")) o.optInt("ms") else null
-    }
 
     fun health(): Health = Health.parse(request("GET", "/api/app/health"))
 
@@ -210,7 +203,7 @@ class CorsClient(
         val url = URL(urlStr)
         if (viaTunnel) {
             TunnelSocksAuth.install()
-            val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(Net.LOCALHOST, (if (bypass.whitelist.tunnel.XrayVpnService.instance?.isRunning == true) Prefs.xraySocksPort else Prefs.socksPort).toInt()))
+            val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(Net.LOCALHOST, Prefs.xraySocksPort.toInt()))
             return listOf { url.openConnection(proxy) as HttpURLConnection }
         }
         val direct: () -> HttpURLConnection = { url.openConnection() as HttpURLConnection }

@@ -9,11 +9,7 @@ import bypass.whitelist.util.Vpn
 
 /**
  * Shared VpnService.Builder configuration (addresses/routes/DNS/split
- * tunneling) used by both [TunnelVpnService] (instance/call mode) and
- * [XrayVpnService] (standard Xray mode), so the two connection types capture
- * traffic identically and only differ in what feeds their local SOCKS5
- * endpoint. Extracted from what was originally inline in
- * `TunnelVpnService.start()`.
+ * tunneling) used by [XrayVpnService].
  */
 object VpnBuilder {
 
@@ -25,12 +21,11 @@ object VpnBuilder {
         splitTunnelingMode: SplitTunnelingMode,
         splitTunnelingPackages: Set<String>,
         logTag: String,
-        rawTun: QwdttController.Tun? = null,
     ) {
         builder.setSession(sessionName)
-            .addAddress(rawTun?.address ?: Vpn.ADDRESS, Vpn.PREFIX_LENGTH)
+            .addAddress(Vpn.ADDRESS, Vpn.PREFIX_LENGTH)
             .addRoute(Vpn.ROUTE, 0)
-            .setMtu(rawTun?.mtu ?: Vpn.MTU)
+            .setMtu(Vpn.MTU)
             // The VPN must not inherit the physical network's meteredness:
             // without this, apps on a metered (mobile) network see the tunnel
             // as metered too and throttle/background-restrict their traffic
@@ -54,7 +49,7 @@ object VpnBuilder {
         when (Prefs.dnsMode) {
             DnsMode.SYSTEM -> {
                 // A carrier resolver is unreachable from the server's side.
-                val systemDns = rawTun?.dns ?: systemDnsServers(service)
+                val systemDns = systemDnsServers(service)
                 if (systemDns.isNotEmpty()) {
                     for (dns in systemDns) builder.addDnsServer(dns)
                 } else {

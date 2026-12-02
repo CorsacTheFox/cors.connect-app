@@ -14,12 +14,8 @@ import kotlin.concurrent.thread
  * is built and dropped in — this file will not compile until that aar is
  * present.
  *
- * Used by both [bypass.whitelist.tunnel.XrayVpnService] (standard Xray
- * connections) and [bypass.whitelist.tunnel.TunnelVpnService] (instance/call
- * connections — Xray-core there is configured as a plain SOCKS5 client
- * pointed at the already-running relay, see
- * [XrayConfigBuilder.buildForLocalUpstream]). Both hand [start] the VPN's real
- * TUN file descriptor: Xray-core's own `protocol: "tun"` inbound (gVisor
+ * Used by [bypass.whitelist.tunnel.XrayVpnService], which hands [start] the
+ * VPN's real TUN file descriptor: Xray-core's own `protocol: "tun"` inbound (gVisor
  * netstack, part of Xray-core itself) reads and writes it directly, so there
  * is no separate native tun2socks step or local SOCKS5 listener involved —
  * see [XrayConfigBuilder]'s doc comment for the full picture, and
@@ -228,12 +224,20 @@ class XrayEngine(
                         put("protocol", "socks")
                         put("listen", "127.0.0.1")
                         put("port", port)
-                        put("settings", org.json.JSONObject().put("auth", "noauth").put("udp", false))
+                        // Password auth with the random per-process credentials:
+                        // another app can't borrow this short-lived proxy.
+                        put("settings", org.json.JSONObject()
+                            .put("auth", "password")
+                            .put("accounts", org.json.JSONArray().put(org.json.JSONObject()
+                                .put("user", bypass.whitelist.util.SocksAuth.user)
+                                .put("pass", bypass.whitelist.util.SocksAuth.pass)))
+                            .put("udp", false))
                     }))
                     put("outbounds", org.json.JSONArray().put(server.toOutboundJson("proxy")))
                 }.toString()
                 core = Libv2ray.newCoreController(quietHandler)
                 core.startLoop(config, 0)
+                cc.cors.connect.api.TunnelSocksAuth.install()
                 val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", port))
                 val conn = java.net.URL(SPEED_TEST_URL).openConnection(proxy) as java.net.HttpURLConnection
                 conn.connectTimeout = 5_000
@@ -271,7 +275,10 @@ class XrayEngine(
             }
         }
 
-        private const val DELAY_HARD_TIMEOUT_MS = 6_000L
+        /** Per-attempt cap of a real-delay probe (see [measureServerDelay]). */
+        private const val DELAY_ATTEMPT_TIMEOUT_MS = 5_000L
+        /** Through a CDN (XHTTP) about half of single probes stall — retry. */
+        private const val DELAY_ATTEMPTS = 3
         private val delayExecutor = java.util.concurrent.Executors.newCachedThreadPool()
 
         /**
@@ -281,6 +288,12 @@ class XrayEngine(
          * connect which only proves the port is open (and can't probe UDP
          * protocols like Hysteria2 at all). Runs in the app process, which is
          * excluded from the VPN, so it works while connected too.
+         *
+         * Up to [DELAY_ATTEMPTS] attempts, each capped at
+         * [DELAY_ATTEMPT_TIMEOUT_MS]; the first success wins, null only when
+         * every attempt failed. Worst case is bounded (~15 s), so a caller's
+         * pool thread is never held indefinitely: a native call that ignores
+         * the timeout keeps running on [delayExecutor], not on the caller.
          *
          * Blocking; returns the RTT in ms or null on failure.
          */
@@ -298,22 +311,27 @@ class XrayEngine(
                 put("log", org.json.JSONObject().put("loglevel", "none"))
                 put("outbounds", org.json.JSONArray().put(server.toOutboundJson("proxy")))
             }.toString()
-            // The binding retries internally inside a ~12s window; a server
-            // that hasn't finished the handshake + HTTP round-trip in
-            // DELAY_HARD_TIMEOUT_MS is useless anyway, so report a timeout
-            // early instead of holding the row on "Ping…".
-            val future = delayExecutor.submit<Int?> {
-                try {
-                    Libv2ray.measureOutboundDelay(config, DELAY_TEST_URL).toInt().takeIf { it >= 0 }
+            // The binding retries internally inside a ~12s window, but through
+            // a CDN a single attempt often just stalls; a fresh attempt (new
+            // core, new connection) usually goes through. Each attempt gets
+            // its own short cap instead of one long wait.
+            repeat(DELAY_ATTEMPTS) {
+                val future = delayExecutor.submit<Int?> {
+                    try {
+                        Libv2ray.measureOutboundDelay(config, DELAY_TEST_URL).toInt().takeIf { it >= 0 }
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+                val rtt = try {
+                    future.get(DELAY_ATTEMPT_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
                 } catch (_: Throwable) {
+                    future.cancel(true)
                     null
                 }
+                if (rtt != null) return rtt
             }
-            return try {
-                future.get(DELAY_HARD_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-            } catch (_: Throwable) {
-                null
-            }
+            return null
         }
     }
 }

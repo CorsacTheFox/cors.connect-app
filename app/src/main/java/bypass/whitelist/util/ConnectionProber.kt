@@ -11,8 +11,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Active connectivity probes made from inside the app process through the
- * running tunnel's loopback SOCKS5 inbound (whitelist relay: Prefs.socksPort,
- * Xray: Prefs.xraySocksPort). Credentials come from TunnelSocksAuth (the same
+ * running tunnel's loopback SOCKS5 inbound (Prefs.xraySocksPort). Credentials come from TunnelSocksAuth (the same
  * Authenticator CorsClient uses). Blocking: call from a background thread.
  */
 object ConnectionProber {
@@ -34,12 +33,7 @@ object ConnectionProber {
     private const val DOWNLOAD_LIMIT_MS = 15_000L
     private const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36"
 
-    private fun candidatePorts(): List<Int> {
-        val xrayUp = XrayVpnService.instance?.isRunning == true
-        val primary = if (xrayUp) Prefs.xraySocksPort else Prefs.socksPort
-        val other = if (xrayUp) Prefs.socksPort else Prefs.xraySocksPort
-        return listOf(primary.toInt(), other.toInt()).distinct()
-    }
+    private fun candidatePorts(): List<Int> = listOf(Prefs.xraySocksPort.toInt())
 
     private fun portOpen(port: Int): Boolean = try {
         java.net.Socket().use { it.connect(InetSocketAddress(Net.LOCALHOST, port), 1000); true }

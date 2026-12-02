@@ -34,7 +34,7 @@ import kotlin.concurrent.thread
 
 /**
  * VpnService for the standard Xray connection mode. Captures the device TUN
- * the same way [TunnelVpnService] does (via [VpnBuilder], sharing the same
+ * via [VpnBuilder] (sharing the same
  * global split tunneling config — see [Prefs.splitTunnelingMode]) and hands
  * the resulting file descriptor straight to [XrayEngine], which runs
  * Xray-core in-process against the active [Prefs.activeXrayServer].

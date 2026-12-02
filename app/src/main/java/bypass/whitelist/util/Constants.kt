@@ -10,15 +10,29 @@ object Net {
 }
 
 object Ports {
-    const val DEFAULT_SOCKS = 1080L
-    const val DC_WS = 9000L
-    const val PION_SIGNALING = 9001L
-    /** Loopback SOCKS5 port Xray-core listens on for the standard Xray connection mode. */
-    const val DEFAULT_XRAY_SOCKS = 1081L
+    /**
+     * Loopback SOCKS5 port of the running Xray core (used only by the app's own
+     * service checks). Picked at random from the high range once per process
+     * instead of a well-known 1080/1081/10808, so on-device scanners looking
+     * for a local proxy don't find it on a fixed port; it also always requires
+     * the random per-process [SocksAuth] credentials.
+     */
+    val loopbackSocks: Long by lazy {
+        val random = SecureRandom()
+        repeat(20) {
+            val port = 20_000 + random.nextInt(40_000)
+            val free = try {
+                java.net.ServerSocket(port, 1, java.net.InetAddress.getByName(Net.LOCALHOST)).use { true }
+            } catch (_: Exception) {
+                false
+            }
+            if (free) return@lazy port.toLong()
+        }
+        java.net.ServerSocket(0, 1, java.net.InetAddress.getByName(Net.LOCALHOST)).use { it.localPort.toLong() }
+    }
 }
 
-enum class SocksAuthMode { AUTO, MANUAL }
-
+/** Random per-process credentials of the loopback SOCKS5 inbound. */
 object SocksAuth {
     private val autoUser: String
     private val autoPass: String
@@ -34,10 +48,10 @@ object SocksAuth {
     }
 
     val user: String
-        get() = if (Prefs.socksAuthMode == SocksAuthMode.MANUAL) Prefs.socksUser else autoUser
+        get() = autoUser
 
     val pass: String
-        get() = if (Prefs.socksAuthMode == SocksAuthMode.MANUAL) Prefs.socksPass else autoPass
+        get() = autoPass
 }
 
 enum class DnsMode(@StringRes val labelRes: Int) {
@@ -111,11 +125,6 @@ object PrefsKeys {
 
     /** Stable per-install device id sent as `x-hwid` on subscription requests. */
     const val DEVICE_HWID = "device_hwid"
-}
-
-object VP8Defaults {
-    const val FPS = 24
-    const val BATCH = 30
 }
 
 const val BLANK_URL = "about:blank"

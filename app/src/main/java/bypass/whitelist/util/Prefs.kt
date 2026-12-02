@@ -4,13 +4,10 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import bypass.whitelist.BuildConfig
-import bypass.whitelist.tunnel.CallConfig
 import bypass.whitelist.tunnel.ConnectionMode
 import bypass.whitelist.tunnel.SplitTunnelingMode
-import bypass.whitelist.tunnel.TunnelMode
 import bypass.whitelist.xray.XrayServer
 import bypass.whitelist.xray.XraySubscription
-import cc.cors.connect.cors.CorsLinkMethod
 
 object Prefs {
 
@@ -22,7 +19,63 @@ object Prefs {
         filesDir = context.filesDir
         restoreSubscriptionsIfMissing()
         restoreSplitTunnelingIfMissing()
+        applyDefaultSplitBypassOnce()
     }
+
+    /**
+     * Russian apps (banks, marketplaces, VK/Yandex, carriers, Gosuslugi) that
+     * by default bypass the VPN, so they keep seeing the user's own Russian IP
+     * instead of the foreign exit and don't flag/limit the account. Packages
+     * that aren't installed are skipped by [bypass.whitelist.tunnel.VpnBuilder].
+     */
+    val DEFAULT_SPLIT_BYPASS: Set<String> = setOf(
+        "ru.sberbankmobile",
+        "ru.vtb24.mobilebanking.android",
+        "com.idamob.tinkoff.android",
+        "ru.tinkoff.investing",
+        "ru.alfabank.mobile.android",
+        "ru.raiffeisennews",
+        "ru.nspk.mirpay",
+        "ru.rostel",
+        "ru.mts.mymts",
+        "ru.beeline.services",
+        "ru.megafon.mlk",
+        "com.vkontakte.android",
+        "com.vk.vkvideo",
+        "ru.vk.store",
+        "ru.mail.mailapp",
+        "ru.ok.android",
+        "ru.oneme.app",
+        "ru.yandex.searchplugin",
+        "com.yandex.browser",
+        "ru.yandex.taxi",
+        "ru.yandex.yandexmaps",
+        "ru.yandex.music",
+        "ru.kinopoisk",
+        "ru.ozon.app.android",
+        "com.wildberries.ru",
+        "com.avito.android",
+        "ru.rutube.app",
+        "ru.dublgis.dgismobile",
+    )
+
+    /**
+     * One-time (first run, or the first launch after upgrading to 0.9.0):
+     * if the user never configured split tunneling, switch it to "bypass" with
+     * [DEFAULT_SPLIT_BYPASS]. Any existing user choice (any mode stored, or
+     * a package list) is left untouched.
+     */
+    private fun applyDefaultSplitBypassOnce() {
+        if (prefs.getBoolean(SPLIT_DEFAULTS_APPLIED, false)) return
+        val untouched = !prefs.contains(PrefsKeys.SPLIT_TUNNELING_MODE) &&
+            (prefs.getStringSet(PrefsKeys.SPLIT_TUNNELING_PACKAGES, null)?.isEmpty() ?: true)
+        prefs.edit(commit = true) { putBoolean(SPLIT_DEFAULTS_APPLIED, true) }
+        if (!untouched) return
+        splitTunnelingPackages = DEFAULT_SPLIT_BYPASS
+        splitTunnelingMode = SplitTunnelingMode.BYPASS
+    }
+
+    private const val SPLIT_DEFAULTS_APPLIED = "split_ru_defaults_applied"
 
     /** Durable copy of the imported subscriptions, kept outside SharedPreferences. */
     private fun subscriptionMirrorFile(): java.io.File? =
@@ -64,29 +117,6 @@ object Prefs {
     var onboardingDone: Boolean
         get() = prefs.getBoolean(PrefsKeys.ONBOARDING_DONE, false)
         set(value) = prefs.edit { putBoolean(PrefsKeys.ONBOARDING_DONE, value) }
-
-    var tunnelMode: TunnelMode
-        get() {
-            val name = prefs.getString(PrefsKeys.TUNNEL_MODE, TunnelMode.DC.name)!!
-            return try {
-                TunnelMode.valueOf(name)
-            } catch (_: IllegalArgumentException) {
-                TunnelMode.DC
-            }
-        }
-        set(value) = prefs.edit { putString(PrefsKeys.TUNNEL_MODE, value.name) }
-
-    /** How Whitelist Bypass obtains its output_link — see [CorsLinkMethod]. */
-    var corsLinkMethod: CorsLinkMethod
-        get() {
-            val name = prefs.getString(PrefsKeys.CORS_LINK_METHOD, CorsLinkMethod.AUTO.name)!!
-            return try {
-                CorsLinkMethod.valueOf(name)
-            } catch (_: IllegalArgumentException) {
-                CorsLinkMethod.AUTO
-            }
-        }
-        set(value) = prefs.edit { putString(PrefsKeys.CORS_LINK_METHOD, value.name) }
 
     var splitTunnelingMode: SplitTunnelingMode
         get() {
@@ -162,56 +192,6 @@ object Prefs {
         }
     }
 
-    var autofillEnabled: Boolean
-        get() = prefs.getBoolean(PrefsKeys.AUTOFILL_ENABLED, true)
-        set(value) = prefs.edit { putBoolean(PrefsKeys.AUTOFILL_ENABLED, value) }
-
-    var autofillName: String
-        get() {
-            prefs.getString(PrefsKeys.AUTOFILL_NAME, null)?.let { return it }
-            // First use: pick one random display name and keep it, instead of
-            // everyone joining calls as the same hard-coded "Hello".
-            val generated = NameGenerator.random()
-            prefs.edit(commit = true) { putString(PrefsKeys.AUTOFILL_NAME, generated) }
-            return generated
-        }
-        set(value) = prefs.edit { putString(PrefsKeys.AUTOFILL_NAME, value) }
-
-    var headless: Boolean
-        get() = prefs.getBoolean(PrefsKeys.HEADLESS, true)
-        set(value) = prefs.edit { putBoolean(PrefsKeys.HEADLESS, value) }
-
-    var socksHost: String
-        get() = prefs.getString(PrefsKeys.SOCKS_HOST, Net.LOCALHOST) ?: Net.LOCALHOST
-        set(value) = prefs.edit { putString(PrefsKeys.SOCKS_HOST, value) }
-
-    var socksPort: Long
-        get() = prefs.getLong(PrefsKeys.SOCKS_PORT, Ports.DEFAULT_SOCKS)
-        set(value) = prefs.edit { putLong(PrefsKeys.SOCKS_PORT, value) }
-
-    var socksAuthMode: SocksAuthMode
-        get() {
-            val name = prefs.getString(PrefsKeys.SOCKS_AUTH_MODE, SocksAuthMode.AUTO.name)!!
-            return try {
-                SocksAuthMode.valueOf(name)
-            } catch (_: IllegalArgumentException) {
-                SocksAuthMode.AUTO
-            }
-        }
-        set(value) = prefs.edit { putString(PrefsKeys.SOCKS_AUTH_MODE, value.name) }
-
-    var socksUser: String
-        get() = prefs.getString(PrefsKeys.SOCKS_USER, "")!!
-        set(value) = prefs.edit { putString(PrefsKeys.SOCKS_USER, value) }
-
-    var socksPass: String
-        get() = prefs.getString(PrefsKeys.SOCKS_PASS, "")!!
-        set(value) = prefs.edit { putString(PrefsKeys.SOCKS_PASS, value) }
-
-    var proxyOnly: Boolean
-        get() = prefs.getBoolean(PrefsKeys.PROXY_ONLY, false)
-        set(value) = prefs.edit { putBoolean(PrefsKeys.PROXY_ONLY, value) }
-
     var dnsMode: DnsMode
         get() {
             val name = prefs.getString(PrefsKeys.DNS_MODE, DnsMode.CUSTOM.name)!!
@@ -231,50 +211,24 @@ object Prefs {
         get() = prefs.getString(PrefsKeys.DNS_SECONDARY, Vpn.DNS_SECONDARY)!!
         set(value) = prefs.edit { putString(PrefsKeys.DNS_SECONDARY, value) }
 
-    var vp8Fps: Int
-        get() = prefs.getInt(PrefsKeys.VP8_FPS, VP8Defaults.FPS)
-        set(value) = prefs.edit { putInt(PrefsKeys.VP8_FPS, value) }
-
-    var vp8Batch: Int
-        get() = prefs.getInt(PrefsKeys.VP8_BATCH, VP8Defaults.BATCH)
-        set(value) = prefs.edit { putInt(PrefsKeys.VP8_BATCH, value) }
-
-    var dualTrack: Boolean
-        get() = prefs.getBoolean(PrefsKeys.DUAL_TRACK, false)
-        set(value) = prefs.edit { putBoolean(PrefsKeys.DUAL_TRACK, value) }
-
-    var reliable: Boolean
-        get() = prefs.getBoolean(PrefsKeys.RELIABLE, false)
-        set(value) = prefs.edit { putBoolean(PrefsKeys.RELIABLE, value) }
-
     var debug: Boolean
         get() = prefs.getBoolean(PrefsKeys.DEBUG, false)
         set(value) = prefs.edit { putBoolean(PrefsKeys.DEBUG, value) }
-
-    var savedDestinations: List<CallConfig>
-        get() = CallConfig.listFromJson(prefs.getString(PrefsKeys.SAVED_DESTINATIONS, "") ?: "")
-        set(value) = prefs.edit { putString(PrefsKeys.SAVED_DESTINATIONS, CallConfig.listToJson(value)) }
-
-    var activeDestinationId: String
-        get() = prefs.getString(PrefsKeys.ACTIVE_DESTINATION_ID, "") ?: ""
-        set(value) = prefs.edit { putString(PrefsKeys.ACTIVE_DESTINATION_ID, value) }
 
     // ---- Standard Xray connections ---------------------------------------
 
     /**
      * Type of whichever connection is currently selected as "active" in the
-     * unified Main screen list (updated whenever the user taps a row, either
-     * a call/instance entry or an Xray server entry). Used to disambiguate
-     * [activeDestinationId] vs [xrayActiveServerId] as *the* active connection
-     * now that there's a single list instead of separate tabs.
+     * Main screen list. Only [ConnectionMode.XRAY] remains; a stale stored
+     * value from the removed call-based modes falls back to it.
      */
     var connectionMode: ConnectionMode
         get() {
-            val name = prefs.getString(PrefsKeys.CONNECTION_MODE, ConnectionMode.INSTANCE.name)!!
+            val name = prefs.getString(PrefsKeys.CONNECTION_MODE, ConnectionMode.XRAY.name)!!
             return try {
                 ConnectionMode.valueOf(name)
             } catch (_: IllegalArgumentException) {
-                ConnectionMode.INSTANCE
+                ConnectionMode.XRAY
             }
         }
         set(value) = prefs.edit { putString(PrefsKeys.CONNECTION_MODE, value.name) }
@@ -295,18 +249,12 @@ object Prefs {
             writeSubscriptionMirror(if (value.isEmpty()) null else json)
         }
 
-    var xraySocksPort: Long
-        get() = prefs.getLong(PrefsKeys.XRAY_SOCKS_PORT, Ports.DEFAULT_XRAY_SOCKS)
-        set(value) = prefs.edit { putLong(PrefsKeys.XRAY_SOCKS_PORT, value) }
-
     /**
-     * Loopback SOCKS5 port the *currently selected* connection's core exposes:
-     * the Whitelist Bypass relay uses [socksPort] (1080), the standard Xray
-     * core uses [xraySocksPort] (1081). The two are distinct so a still-
-     * releasing relay can't block the other mode's next connect.
+     * Loopback SOCKS5 port of the running Xray core: random per process and
+     * password-protected (see [Ports.loopbackSocks] / [SocksAuth]).
      */
-    val activeLoopbackSocksPort: Long
-        get() = if (connectionMode == ConnectionMode.XRAY) xraySocksPort else socksPort
+    val xraySocksPort: Long
+        get() = Ports.loopbackSocks
 
     /** "Route table (auto)": apply the subscription's Happ-style routing profile (Xray mode only). */
     var xrayRoutingAuto: Boolean
@@ -327,8 +275,7 @@ object Prefs {
         get() = prefs.getString(PrefsKeys.XRAY_GEO_SOURCE, "") ?: ""
         set(value) = prefs.edit { putString(PrefsKeys.XRAY_GEO_SOURCE, value) }
 
-    // Split tunneling is shared globally: see [splitTunnelingMode]/[splitTunnelingPackages]
-    // above, used by both TunnelVpnService (instance/call) and XrayVpnService.
+    // Split tunneling: see [splitTunnelingMode]/[splitTunnelingPackages] above.
 
     val activeXrayServer: XrayServer?
         get() {
@@ -449,26 +396,6 @@ object Prefs {
         get() = prefs.getBoolean("xray_auto_best", false)
         set(value) = prefs.edit { putBoolean("xray_auto_best", value) }
 
-    /** Backend service picked in the Whitelist bypass list; 0 = server default. */
-    var corsServiceId: Int
-        get() = prefs.getInt(PrefsKeys.CORS_SERVICE_ID, 0)
-        set(value) = prefs.edit { putInt(PrefsKeys.CORS_SERVICE_ID, value) }
-
-    /** Last fetched backend service list (cached for offline / whitelisted networks). */
-    var corsServices: List<cc.cors.connect.api.AppService>
-        get() = runCatching {
-            val arr = org.json.JSONArray(prefs.getString(PrefsKeys.CORS_SERVICES, "[]"))
-            (0 until arr.length()).map {
-                val o = arr.getJSONObject(it)
-                cc.cors.connect.api.AppService(o.getInt("id"), o.optString("name"))
-            }
-        }.getOrDefault(emptyList())
-        set(value) = prefs.edit {
-            val arr = org.json.JSONArray()
-            value.forEach { arr.put(org.json.JSONObject().put("id", it.id).put("name", it.name)) }
-            putString(PrefsKeys.CORS_SERVICES, arr.toString())
-        }
-
     var corsSubscriptionLink: String
         get() = prefs.getString(PrefsKeys.CORS_SUBSCRIPTION_LINK, "") ?: ""
         set(value) = prefs.edit { putString(PrefsKeys.CORS_SUBSCRIPTION_LINK, value.trim()) }
@@ -536,69 +463,12 @@ object Prefs {
         get() = prefs.getBoolean(PrefsKeys.BATTERY_REMINDER_SHOWN, false)
         set(value) = prefs.edit { putBoolean(PrefsKeys.BATTERY_REMINDER_SHOWN, value) }
 
-    val activeDestination: CallConfig?
-        get() {
-            val id = activeDestinationId
-            if (id.isEmpty()) return null
-            return savedDestinations.firstOrNull { it.id == id }
-        }
-
-    val activeTunnelMode: TunnelMode
-        get() = activeDestination?.tunnelMode ?: tunnelMode
-
-    val activeVp8Fps: Int
-        get() = activeDestination?.vp8Fps ?: vp8Fps
-
-    val activeVp8Batch: Int
-        get() = activeDestination?.vp8Batch ?: vp8Batch
-
-    val activeDualTrack: Boolean
-        get() = activeDestination?.dualTrack ?: dualTrack
-
-    val activeReliable: Boolean
-        get() = activeDestination?.reliable ?: reliable
-
-    fun updateDestination(config: CallConfig) {
-        val list = savedDestinations.toMutableList()
-        val index = list.indexOfFirst { it.id == config.id }
-        if (index != -1) {
-            list[index] = config
-            savedDestinations = list
-        }
-    }
-
-    fun addDestination(config: CallConfig) {
-        val list = savedDestinations.toMutableList()
-        list.removeAll { it.id == config.id }
-        list.add(0, config)
-        savedDestinations = list
-        activeDestinationId = config.id
-        connectionMode = ConnectionMode.INSTANCE
-    }
-
-    fun removeDestination(id: String) {
-        val list = savedDestinations.filter { it.id != id }
-        savedDestinations = list
-        if (activeDestinationId == id) {
-            activeDestinationId = list.firstOrNull()?.id ?: ""
-        }
-    }
-
-    fun renameDestination(id: String, newName: String) {
-        val list = savedDestinations.map { if (it.id == id) it.copy(name = newName) else it }
-        savedDestinations = list
-    }
-
     fun resetAllSettings() {
-        val keepDestinations = prefs.getString(PrefsKeys.SAVED_DESTINATIONS, null)
-        val keepActiveId = prefs.getString(PrefsKeys.ACTIVE_DESTINATION_ID, null)
         val keepXrayServers = prefs.getString(PrefsKeys.XRAY_SAVED_SERVERS, null)
         val keepXrayActiveId = prefs.getString(PrefsKeys.XRAY_ACTIVE_SERVER_ID, null)
         val keepXraySubscriptions = prefs.getString(PrefsKeys.XRAY_SUBSCRIPTIONS, null)
         prefs.edit {
             clear()
-            if (keepDestinations != null) putString(PrefsKeys.SAVED_DESTINATIONS, keepDestinations)
-            if (keepActiveId != null) putString(PrefsKeys.ACTIVE_DESTINATION_ID, keepActiveId)
             if (keepXrayServers != null) putString(PrefsKeys.XRAY_SAVED_SERVERS, keepXrayServers)
             if (keepXrayActiveId != null) putString(PrefsKeys.XRAY_ACTIVE_SERVER_ID, keepXrayActiveId)
             if (keepXraySubscriptions != null) putString(PrefsKeys.XRAY_SUBSCRIPTIONS, keepXraySubscriptions)

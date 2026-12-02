@@ -2,14 +2,9 @@
     <string name="app_name">Cors.Connect</string>
     <string name="share_logs">Поделиться логами</string>
     <string name="copy_logs_toast">Логи скопированы в буфер обмена</string>
-    <string name="autofill_settings_title">Настройки автозаполнения</string>
-    <string name="autofill_name_input_hint">Имя автозаполнения</string>
-    <string name="autofill_generate_random">Случайное</string>
     <string name="split_tunneling_show_system_apps">Показывать системные приложения</string>
     <string name="split_tunneling_mode_changed">Переподключитесь, чтобы изменения вступили в силу</string>
     <string name="split_tunneling_search_apps_hint">Поиск</string>
-    <string name="expand_webview">Развернуть WebView</string>
-    <string name="collapse_webview">Свернуть WebView</string>
     <string name="vpn_starting">Запуск…</string>
     <string name="vpn_stopping">Остановка…</string>
     <string name="vpn_connecting">Подключение…</string>
@@ -23,42 +18,20 @@
     <string name="vpn_port_busy" tools:ignore="PluralsCandidate">Порт %1$d занят</string>
     <string name="vpn_foreign_active">Активен другой VPN. Сначала отключите его.</string>
     <string name="action_required_captcha">Требуется действие (капча)</string>
-    <string name="captcha_pill_label">Требуется капча / id.vk.com</string>
-    <string name="jshook_pill_label">Живая / интерактивная страница</string>
-    <string name="proxy_settings_title">Прокси</string>
-    <string name="proxy_auth_auto">Авто</string>
-    <string name="proxy_auth_manual">Вручную</string>
-    <string name="proxy_username_hint">Имя пользователя</string>
-    <string name="proxy_password_hint">Пароль</string>
     <string name="dns_settings_title">DNS</string>
     <string name="dns_primary_hint">Основной DNS</string>
     <string name="dns_secondary_hint">Резервный DNS</string>
-    <string name="vp8_settings_title">Настройки VP8</string>
-    <string name="vp8_fps_label">FPS</string>
-    <string name="vp8_batch_label">Батч</string>
-    <string name="vp8_dual_track_title">Двойной трек</string>
-    <string name="vp8_dual_track_sub">Публиковать второй VP8-трек как демонстрацию экрана и распределять исходящий поток между ними.</string>
-    <string name="vp8_reliable_title">Надёжный режим (KCP)</string>
-    <string name="vp8_reliable_sub">Обернуть видеоканал надёжностью KCP. Выкл — чистый VP8, быстрее, но с потерями.</string>
     <string name="notification_vpn_title">VPN активен</string>
     <string name="notification_xray_title">Xray VPN активен</string>
-    <string name="notification_proxy_title">Прокси активен</string>
-    <string name="notification_session_connecting">Запуск headless-сессии</string>
-    <string name="error_no_destination">Сначала добавьте и выберите подключение</string>
     <string name="notification_disconnect">Отключить</string>
-    <string name="dc_mode_not_supported">Режим DC не поддерживается — переключение на видео</string>
-    <string name="tile_requires_headless_destination">Сначала выберите headless-подключение</string>
     <string name="tile_vpn_permission_required">Откройте приложение и выдайте разрешение VPN</string>
     <string name="tile_connecting">Подключение…</string>
     <string name="tile_disconnected">Выключено — нажмите для подключения</string>
-    <string name="tile_whitelist_bypass">Whitelist Bypass</string>
     <string name="tile_active">Подключено</string>
 
     <string name="status_stopping_previous">Остановка предыдущей сессии…</string>
     <string name="status_requesting_replacement">Запрос на замену VPN…</string>
     <string name="status_still_shutting_down">Предыдущая сессия всё ещё останавливается. Попробуйте подключиться снова.</string>
-    <string name="relay_ready_starting_vpn">Релей готов, запускается локальный VPN</string>
-    <string name="relay_reconnected">Релей переподключён</string>
 
     <string name="nav_main">Главная</string>
     <string name="nav_settings">Настройки</string>
@@ -81,18 +54,10 @@
     <string name="empty_connections_sub">Добавьте подключение Whitelist Bypass или сервер Xray</string>
 
     <string name="connection_type_whitelist_bypass">Обход белых списков</string>
-    <string name="whitelist_bypass_row_sub">Использовать с LTE-сетью при белых списках</string>
-    <string name="whitelist_bypass_glyph">WB</string>
-    <string name="add_connection_call">Подключение Whitelist Bypass</string>
 
-    <string name="wb_confirm_title">Похоже, текущая сеть работает без обхода белых списков</string>
-    <string name="wb_confirm_sub">Продолжить подключение к «Обход белых списков»?</string>
-    <string name="wb_confirm_yes">Да</string>
-    <string name="wb_confirm_no">Нет</string>
     <string name="add_connection_xray">Сервер или подписка Xray</string>
     <string name="scan_qr_unsupported">Отсканируйте ссылку Xray (vless://)</string>
 
-    <string name="connection_mode_instance">Инстанс</string>
     <string name="connection_mode_xray">Xray</string>
 
     <string name="main_sub_no_servers">Серверы не импортированы</string>
@@ -216,39 +181,17 @@
 
 
     <string name="settings_row_tunnel_mode">Режим туннеля</string>
-    <string name="tunnel_mode_dc">DC</string>
-    <string name="tunnel_mode_video">Видео</string>
-    <string name="settings_row_link_method">Способ получения ссылки</string>
-    <string name="cors_link_method_auto">Авто (сервер → VK)</string>
-    <string name="cors_link_method_server">Только сервер</string>
-    <string name="cors_link_method_vk">Только VK</string>
     <string name="dns_mode_system">Системный</string>
     <string name="dns_mode_custom">Свой</string>
-    <string name="settings_row_vp8">Настройки VP8</string>
-    <string name="settings_row_vp8_sub" tools:ignore="PluralsCandidate">%1$d fps / батч %2$d</string>
-    <string name="settings_row_vp8_flag_dual">dual</string>
-    <string name="settings_row_vp8_flag_kcp">kcp</string>
-    <string name="settings_row_autofill">Автозаполнение</string>
-    <string name="settings_row_autofill_off">Выкл</string>
     <string name="settings_row_split">Раздельное туннелирование</string>
-    <string name="settings_row_proxy">Прокси</string>
-    <string name="settings_row_proxy_sub">Порт SOCKS5 %1$d</string>
     <string name="settings_row_dns">DNS</string>
-    <string name="settings_row_headless">Headless-режим</string>
-    <string name="settings_row_headless_sub">Пропустить видимый вход через браузер</string>
     <string name="settings_row_reconnect">Автоподключение при запуске</string>
     <string name="settings_row_reconnect_sub">Автоматически восстанавливать последнюю сессию</string>
     <string name="settings_row_debug">Отладочные логи</string>
     <string name="settings_row_debug_sub">Подробные логи релея для поиска проблем</string>
 
-    <string name="settings_toast_destinations_cleared">Все подключения удалены</string>
     <string name="settings_toast_reset_done">Настройки сброшены</string>
 
-    <string name="destination_menu_rename">Переименовать</string>
-    <string name="destination_menu_delete">Удалить</string>
-    <string name="destination_rename_title">Переименовать подключение</string>
-    <string name="destination_delete_title">Удалить подключение</string>
-    <string name="destination_delete_confirm">Удалить «%1$s»?</string>
 
     <string name="back">Назад</string>
     <string name="split_tunneling_title">Раздельное туннелирование</string>
@@ -270,8 +213,6 @@
     <string name="settings_section_network">Сеть</string>
     <string name="settings_section_connection">Подключение</string>
     <string name="settings_section_app">Приложение</string>
-    <string name="settings_section_media">Видеопайплайн</string>
-    <string name="settings_section_automation">Автоматизация</string>
     <string name="settings_section_advanced">Ещё</string>
     <string name="settings_advanced_title">Расширенные настройки</string>
     <string name="settings_row_advanced">Расширенные настройки</string>
@@ -315,64 +256,24 @@
     <string name="language_english">English</string>
     <string name="language_russian">Русский</string>
     <string name="settings_section_danger">Опасная зона</string>
-    <string name="settings_forget_all_destinations">Забыть все подключения</string>
-    <string name="settings_forget_all_destinations_sub">Удаляет сохранённые ссылки подключений. Настройки остаются.</string>
     <string name="settings_reset_all">Сбросить все настройки</string>
     <string name="settings_reset_all_sub">Вернуть все опции к значениям по умолчанию</string>
     <string name="confirm_reset">Сбросить</string>
     <string name="confirm_forget">Забыть</string>
     <string name="confirm_delete">Удалить</string>
-    <string name="autofill_settings_sub">Когда страница входа запрашивает отображаемое имя, приложение заполнит его за вас.</string>
-    <string name="autofill_enable_title">Включить автозаполнение</string>
-    <string name="autofill_enable_sub">Нажать кнопку входа и подставить имя автоматически</string>
-    <string name="autofill_name_field_label">Отображаемое имя</string>
-    <string name="vp8_settings_sub">Настройка видеокадров по data-channel. Ниже fps и больше батч — меньше накладных расходов, но возможны подёргивания.</string>
     <string name="dns_sub">Выберите DNS-резолвер, используемый внутри туннеля.</string>
     <string name="dns_primary_label">Основной</string>
     <string name="dns_secondary_label">Резервный</string>
-    <string name="proxy_sub">Локальная SOCKS5-точка, доступная приложениям, которые идут через туннель.</string>
-    <string name="proxy_port_field_label">Порт SOCKS5</string>
-    <string name="proxy_host_field_label">Хост SOCKS5</string>
-    <string name="proxy_host_hint">127.0.0.1</string>
-    <string name="proxy_auth_field_label">Аутентификация</string>
-    <string name="proxy_user_field_label">Логин</string>
-    <string name="proxy_pass_field_label">Пароль</string>
-    <string name="proxy_only_title">Только прокси</string>
-    <string name="proxy_only_sub">Без VPN, только SOCKS5</string>
-    <string name="proxy_auth_auto_sub">Сгенерированные логин / пароль</string>
-    <string name="proxy_auth_manual_sub">Использовать логин / пароль ниже</string>
 
     <string name="activity_empty">Событий пока нет</string>
     <string name="activity_copy">Копировать полностью</string>
     <string name="activity_share">Поделиться файлом</string>
 
     <!-- Cors.Connect service integration -->
-    <string name="cors_connect_button">Подключить Whitelist Bypass</string>
-    <string name="cors_connect_sub">Автоматически создать инстанс и добавить его в список</string>
-    <string name="cors_status_unavailable">Сервис Cors.Connect недоступен</string>
-    <string name="cors_status_signin_off">Вход на сервере не настроен</string>
-    <string name="cors_status_creating">Создание инстанса…</string>
-    <string name="cors_status_starting">Запуск инстанса…</string>
-    <string name="cors_status_ready">Инстанс готов — выберите его ниже и нажмите «Подключить»</string>
     <string name="cors_status_claiming">Авторизация…</string>
     <string name="cors_status_auth_required">Добавьте ссылку подписки, чтобы завершить авторизацию</string>
-    <string name="cors_status_claimed">Авторизован как %1$s</string>
-    <string name="cors_status_failed">Ошибка инстанса: %1$s</string>
-    <string name="cors_status_limited_5min">Сессия ограничена 5 минутами (нет прав на продление)</string>
-    <string name="cors_status_cap">Сервер занят, попробуйте позже</string>
-    <string name="cors_status_network">Не удаётся связаться с сервисом Cors.Connect</string>
-    <string name="cors_status_disabled">API приложения отключён на сервере</string>
-    <string name="cors_status_token_missing">Токен приложения не настроен</string>
-    <string name="cors_forget_instance">Забыть инстанс</string>
-    <string name="cors_forget_instance_sub">Очищает сохранённые инстанс и сессию</string>
-    <string name="cors_base_url">Сервер</string>
-    <string name="cors_base_url_sub">Базовый URL API Cors.Connect</string>
-    <string name="cors_base_url_label">URL сервера</string>
-    <string name="cors_section_service">Сервис Cors.Connect</string>
-    <string name="cors_toast_instance_forgotten">Инстанс забыт</string>
     <string name="cors_toast_signed_out">Вы вышли из аккаунта</string>
     <string name="cors_toast_signed_in">Вы вошли как %1$s</string>
-    <string name="cors_instance_name">Инстанс Cors.Connect</string>
 
     <!-- Онбординг (редизайн Nocturne, прототип 1a) -->
     <string name="ob_title">Быстрый старт</string>
@@ -484,12 +385,6 @@
     <string name="speed_mbps">%1$.1f Мбит/с</string>
     <string name="speed_test_xray_only">Нет Xray-серверов для проверки</string>
     <string name="action_required_login">Требуется действие (вход в Blink)</string>
-    <string name="blink_login_title">Вход в Blink</string>
-    <string name="blink_login_subtitle">Для подключения через Blink нужен вход в ваш аккаунт Blink. Откройте ссылку на этом телефоне с установленным Blink или отсканируйте QR приложением Blink на другом телефоне.</string>
-    <string name="blink_login_open">Открыть в Blink</string>
-    <string name="blink_login_copy">Скопировать ссылку</string>
-    <string name="blink_login_copied">Ссылка для входа скопирована</string>
-    <string name="tile_blink_login_required">Нужен вход в Blink — подключитесь из приложения</string>
     <string name="diag_title">Диагностика</string>
     <string name="diag_row_sub">Проверка трафика и автотест подключений</string>
     <string name="diag_status">статус: %1$s · %2$s</string>
@@ -504,22 +399,12 @@
     <string name="diag_empty">Пока нет результатов</string>
     <string name="connect_log_title">Журнал подключения</string>
     <string name="connect_retry">Повторить</string>
-    <string name="cors_status_instance">Сервер</string>
-    <string name="cors_status_timeout">Сервер не выдал ссылку на звонок вовремя</string>
     <string name="section_whitelists">Белые списки</string>
     <string name="section_regular">Обычные подключения</string>
     <string name="section_help">Справка</string>
     <string name="help_ok">Понятно</string>
     <string name="help_close">Закрыть</string>
-    <string name="whitelist_bypass_row_type">WebRTC туннель</string>
-    <string name="help_whitelists_intro">Работает, когда у мобильного оператора включены белые списки. Медленнее обычного подключения.</string>
+    <string name="help_whitelists_intro">Серверы подписки с пометкой «При ограничениях (CDN)» работают, когда у мобильного оператора включены белые списки. Медленнее обычного подключения.</string>
     <string name="help_regular">Обычный VPN — самый быстрый вариант. Может не работать, когда оператор включил белые списки.</string>
-    <string name="help_service_blink">создание звонка может занять до минуты, подождите.</string>
-    <string name="help_service_vk">туннель через звонок VK, работает при белых списках. VK может попросить пройти капчу.</string>
-    <string name="help_service_telemost">туннель через звонок Яндекс Телемост, работает при белых списках.</string>
-    <string name="help_service_bitrix">туннель через звонок Битрикс24, работает при белых списках.</string>
-    <string name="help_service_generic_call">туннель через видеозвонок, работает при белых списках.</string>
-    <string name="services_via_server">Проверено с сервера выхода: время не включает сам туннель</string>
-    <string name="help_service_main">новый метод: подключается за секунды, держит стабильное соединение и работает, когда оператор включил белые списки. Можно включать прямо из шторки. Изредка может появиться капча.</string>
     <string name="tile_continue_in_app">Откройте приложение, чтобы продолжить подключение</string>
 </resources>

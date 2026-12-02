@@ -20,7 +20,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
 import bypass.whitelist.R
 import bypass.whitelist.tunnel.SplitTunnelingMode
-import bypass.whitelist.tunnel.TunnelVpnService
 import bypass.whitelist.tunnel.XrayVpnService
 import bypass.whitelist.util.Prefs
 import bypass.whitelist.xray.XrayRouting
@@ -28,11 +27,8 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import java.lang.ref.WeakReference
 
 /**
- * Per-app split tunneling editor. The mode/package set in [Prefs] is shared
- * globally — it applies to both connection types (instance/call via
- * [TunnelVpnService] and standard Xray via [XrayVpnService]) so there's a
- * single split tunneling configuration for the whole app, not one per
- * connection type.
+ * Per-app split tunneling editor. The mode/package set in [Prefs] applies to
+ * [XrayVpnService].
  */
 class SplitTunnelingScreenFragment : Fragment() {
 
@@ -188,7 +184,7 @@ class SplitTunnelingScreenFragment : Fragment() {
     }
 
     private fun popSelf() {
-        val running = TunnelVpnService.instance?.isRunning == true || XrayVpnService.instance?.isRunning == true
+        val running = XrayVpnService.instance?.isRunning == true
         if (running) {
             Toast.makeText(requireContext(), R.string.split_tunneling_mode_changed, Toast.LENGTH_SHORT).show()
         }

@@ -13,9 +13,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.FragmentManager
 import bypass.whitelist.R
-import bypass.whitelist.tunnel.CallConfig
-import bypass.whitelist.tunnel.CallPlatform
-import bypass.whitelist.tunnel.ConnectionMode
 import bypass.whitelist.util.Prefs
 import bypass.whitelist.xray.XrayServer
 import bypass.whitelist.xray.XraySubscription
@@ -26,9 +23,6 @@ import kotlin.concurrent.thread
 
 /**
  * Single "add" entry point that auto-detects what was pasted/scanned:
- *  - a call link (VK / Telemost / WB Stream / DION, see [CallPlatform.isCallLink])
- *    is saved as a manual [CallConfig] destination (mirrors the retired
- *    [AddDestinationSheet]);
  *  - an Xray share link (`vless://…`, `vmess://…`, `trojan://…`) is saved
  *    directly as one [XrayServer];
  *  - any other `http(s)://` link is treated as a subscription URL (fetched,
@@ -77,18 +71,6 @@ class AddXraySubscriptionSheet : CenteredSheet() {
                 return@setOnClickListener
             }
             val name = inputName.text.toString().trim()
-
-            if (CallPlatform.isCallLink(link)) {
-                val config = CallConfig.newWith(
-                    name = name.ifEmpty { CallConfig.suggestNameFor(link) },
-                    url = link,
-                )
-                Prefs.addDestination(config)
-                Prefs.connectionMode = ConnectionMode.INSTANCE
-                notifyChanged()
-                dismiss()
-                return@setOnClickListener
-            }
 
             if (link.isSupportedXrayShareLink()) {
                 val server = XrayServer.parseShareLink(link)

@@ -31,26 +31,14 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
-import bypass.whitelist.tunnel.CallConfig
-import bypass.whitelist.tunnel.CallPlatform
 import bypass.whitelist.tunnel.ConnectTarget
 import bypass.whitelist.tunnel.ConnectionMode
-import bypass.whitelist.tunnel.HeadlessJoinController
-import bypass.whitelist.tunnel.HeadlessSessionService
 import bypass.whitelist.tunnel.PortGuard
-import bypass.whitelist.tunnel.ProxyService
-import bypass.whitelist.tunnel.TunnelMode
 import bypass.whitelist.tunnel.TunnelServiceState
-import bypass.whitelist.tunnel.TunnelVpnService
 import bypass.whitelist.tunnel.VpnStatus
 import bypass.whitelist.tunnel.XrayVpnService
 import bypass.whitelist.ui.AddXraySubscriptionSheet
-import bypass.whitelist.ui.CallsListener
 import bypass.whitelist.ui.ConfirmActionSheet
-import bypass.whitelist.ui.HeadlessVkFragment
-import bypass.whitelist.ui.JoinFragmentHost
-import bypass.whitelist.ui.JoinSessionShutdown
-import bypass.whitelist.ui.JsHookJoinFragment
 import bypass.whitelist.ui.LogsFragment
 import bypass.whitelist.ui.MainActivityHost
 import bypass.whitelist.ui.MainFragment
@@ -66,10 +54,7 @@ import bypass.whitelist.util.LogWriter
 import bypass.whitelist.util.Net
 import bypass.whitelist.util.Prefs
 import bypass.whitelist.util.SocksAuth
-import bypass.whitelist.util.maskUrl
 import bypass.whitelist.xray.XrayServer
-import cc.cors.connect.api.CorsClient
-import cc.cors.connect.cors.CorsInstanceController
 import cc.cors.connect.cors.LinkAuth
 import cc.cors.connect.cors.TelegramAuth
 import java.io.File
@@ -79,13 +64,11 @@ import kotlin.concurrent.thread
 
 class MainActivity :
     AppCompatActivity(),
-    JoinFragmentHost,
     MainActivityHost,
     MainFragment.Host,
     OnboardingFragment.Host,
     SettingsScreenFragment.Host,
     LogsFragment.Host,
-    CallsListener,
     XrayServersListener,
     LinkAuth.Listener {
 
@@ -115,11 +98,6 @@ class MainActivity :
     private var currentTabId: Int = 0
     private var lastStatus: VpnStatus? = null
     private var connected: Boolean = false
-    private var activeJoinUrl: String = ""
-    private var activeHeadlessController: HeadlessJoinController? = null
-    private var corsClient: CorsClient = CorsClient()
-    private var corsController: CorsInstanceController? = null
-    private var corsPendingOutput: CallConfig? = null
     private var navPageChangeCallback: ViewPager2.OnPageChangeCallback? = null
     private var navScrollState: Int = ViewPager2.SCROLL_STATE_IDLE
     @Volatile private var resetInProgress: Boolean = false
@@ -135,7 +113,7 @@ class MainActivity :
     ) { result ->
         val action = pendingVpnStart
         pendingVpnStart = null
-        if (result.resultCode == RESULT_OK) (action ?: ::startVpnService)()
+        if (result.resultCode == RESULT_OK) action?.invoke()
         else appendLog("VPN permission denied")
     }
 
@@ -273,8 +251,6 @@ class MainActivity :
             moveNavIndicatorTo(currentTabId, animate = false)
         }
 
-        TunnelVpnService.onDisconnect = { runOnUiThread { onDisconnectFromService() } }
-        ProxyService.onDisconnect = { runOnUiThread { onDisconnectFromService() } }
         XrayVpnService.onDisconnect = { runOnUiThread { onDisconnectFromService() } }
 
         // Someone who already has a subscription or a cabinet session is past
@@ -285,10 +261,8 @@ class MainActivity :
         }
         if (!Prefs.onboardingDone && savedInstanceState == null) {
             showOnboarding()
-        } else if (CALL_LINK.isNotEmpty() && !TunnelServiceState.isAnyTunnelComponentRunning(this)) {
-            startJoinFor(CallConfig.newWith(name = CallConfig.suggestNameFor(CALL_LINK), url = CALL_LINK))
         } else if (Prefs.connectOnStart && !TunnelServiceState.isAnyTunnelComponentRunning(this)) {
-            Prefs.activeDestination?.let(::startJoinFor)
+            Prefs.activeXrayServer?.let(::startXrayConnect)
         }
 
         handleIntent(intent)
@@ -296,8 +270,6 @@ class MainActivity :
 
     override fun onResume() {
         super.onResume()
-        TunnelVpnService.onDisconnect = { runOnUiThread { onDisconnectFromService() } }
-        ProxyService.onDisconnect = { runOnUiThread { onDisconnectFromService() } }
         XrayVpnService.onDisconnect = { runOnUiThread { onDisconnectFromService() } }
 
         TunnelServiceState.vpnStatusCallback = { status ->
@@ -344,12 +316,6 @@ class MainActivity :
                     mainFragment()?.onConnectedChanged(true)
                 }
             }
-            TunnelServiceState.isHeadlessSessionRunning(this) -> {
-                connected = false
-                lastStatus = VpnStatus.CONNECTING
-                mainFragment()?.onConnectedChanged(false)
-                mainFragment()?.onStatusChanged(VpnStatus.CONNECTING)
-            }
             connected && lastStatus == VpnStatus.TUNNEL_ACTIVE -> {
                 onDisconnectFromService()
             }
@@ -365,20 +331,9 @@ class MainActivity :
     override fun onDestroy() {
         navPageChangeCallback?.let(tabContainer::unregisterOnPageChangeCallback)
         navPageChangeCallback = null
-        TunnelVpnService.onDisconnect = null
-        ProxyService.onDisconnect = null
         XrayVpnService.onDisconnect = null
         logWriter.close()
         bypass.whitelist.debug.DebugControlServer.detach(this)
-        // Stop the Cors instance when the Activity is truly going away (back
-        // press / process death), so the backend DELETEs it instead of leaving
-        // an orphan that a later reconnect would duplicate. Skipped during a
-        // configuration change (isFinishing == false), where the instance should
-        // survive the recreation.
-        if (isFinishing) {
-            corsController?.stop()
-            corsController = null
-        }
         super.onDestroy()
     }
 
@@ -396,26 +351,8 @@ class MainActivity :
         connectLogActive = false
         mainFragment()?.connectLogHide()
         when (target) {
-            is ConnectTarget.WhitelistBypass -> startCorsConnect()
-            is ConnectTarget.Instance -> onConnectPressed(target.config)
             is ConnectTarget.Xray -> startXrayConnect(target.server)
         }
-    }
-
-    private fun onConnectPressed(config: CallConfig) {
-        if (resetInProgress) {
-            pendingConnectTarget = ConnectTarget.Instance(config)
-            appendLog("Queued connect after previous session stops")
-            mainFragment()?.onStatusTextChanged(getString(R.string.status_stopping_previous))
-            return
-        }
-        if (TunnelServiceState.isAnyTunnelComponentRunning(this) || !PortGuard.isPortAvailable(Prefs.socksPort)) {
-            pendingConnectTarget = ConnectTarget.Instance(config)
-            appendLog("Waiting for previous local tunnel to stop")
-            fullReset()
-            return
-        }
-        startJoinFor(config)
     }
 
     override fun onDisconnectPressed() {
@@ -465,17 +402,6 @@ class MainActivity :
     }
 
     private fun httpProbe(host: String): Int? {
-        // qWDTT has no local SOCKS and this app is outside its own VPN, so the
-        // server checks the site from the same exit, if the tunnel is alive.
-        bypass.whitelist.tunnel.QwdttController.active?.let { qwdtt ->
-            if (!qwdtt.hasStreams) return null
-            return try {
-                corsClient.probe(host)
-            } catch (e: Exception) {
-                appendLog("Service check $host failed: ${e.message ?: e.javaClass.simpleName}")
-                null
-            }
-        }
         cc.cors.connect.api.TunnelSocksAuth.install()
         for (port in serviceCheckSocksPorts()) {
             val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, InetSocketAddress(Net.LOCALHOST, port))
@@ -503,13 +429,8 @@ class MainActivity :
         return null
     }
 
-    /** Loopback SOCKS ports to try, the running tunnel's own port first. */
-    private fun serviceCheckSocksPorts(): List<Int> {
-        val xrayUp = XrayVpnService.instance?.isRunning == true
-        val primary = if (xrayUp) Prefs.xraySocksPort else Prefs.socksPort
-        val other = if (xrayUp) Prefs.socksPort else Prefs.xraySocksPort
-        return listOf(primary.toInt(), other.toInt()).distinct()
-    }
+    /** Loopback SOCKS port of the running Xray core. */
+    private fun serviceCheckSocksPorts(): List<Int> = listOf(Prefs.xraySocksPort.toInt())
 
     private fun hostDisplayName(host: String): String =
         MainFragment.SERVICE_TARGETS.firstOrNull { it.second == host }?.first ?: host
@@ -528,25 +449,6 @@ class MainActivity :
 
     override fun currentStatus(): VpnStatus? = lastStatus
 
-    // ---- Cors.Connect instance flow -------------------------------------
-
-    fun startCorsConnect() {
-        if (resetInProgress) {
-            appendLog("Waiting for previous session to stop before Cors.Connect connect")
-            mainFragment()?.onStatusTextChanged(getString(R.string.status_stopping_previous))
-            return
-        }
-        corsController?.stop()
-        beginConnectLog()
-        // React immediately: the hero goes into its "connecting" state and the
-        // status line follows every step (the controller works in background).
-        lastStatus = VpnStatus.CONNECTING
-        mainFragment()?.onConnectedChanged(false)
-        mainFragment()?.onStatusTextChanged(getString(R.string.cors_status_creating))
-        corsController = CorsInstanceController(applicationContext, corsClient, corsHost).also { it.start() }
-        appendLog("Cors.Connect: requesting instance")
-    }
-
     /**
      * Implicit sign-in succeeded (an added xray subscription turned out to be
      * a Remnawave subscription link — see [cc.cors.connect.cors.LinkAuth]).
@@ -559,90 +461,6 @@ class MainActivity :
         // "add a subscription" CTA on the connected Main screen.
         mainFragment()?.onXrayServersChanged()
         settingsFragment()?.refresh()
-        // If a connect flow is mid-claim (anonymous temp instance created and
-        // waiting for credentials), resume it with the fresh session.
-        corsController?.resumeClaim()
-    }
-
-    fun forgetCorsInstance() {
-        corsController?.stop()
-        corsController = null
-        Prefs.forgetCorsInstance()
-        settingsFragment()?.refresh()
-        Toast.makeText(this, R.string.cors_toast_instance_forgotten, Toast.LENGTH_SHORT).show()
-    }
-
-    private val corsHost = object : CorsInstanceController.Host {
-        override fun onCorsStatus(text: String) {
-            if (corsController == null) return
-            appendLog("Cors.Connect: $text")
-            mainFragment()?.onStatusTextChanged(text)
-        }
-
-        override fun onCorsLog(line: String) {
-            if (corsController == null) return
-            appendLog("Cors.Connect: $line")
-        }
-
-        override fun onCorsOutputReady(config: CallConfig) {
-            // Whitelist Bypass is a single fixed list entry that "handles the
-            // entire connection flow": selecting it and pressing the hero
-            // button already committed the user to connecting, so once the
-            // auto-provisioned instance is ready, join it immediately — no
-            // second confirmation/press needed. startJoinFor() sets
-            // Prefs.connectionMode = INSTANCE itself, so the mode display
-            // can't get stuck on "Xray" even if this races with something
-            // else touching Prefs.connectionMode.
-            corsPendingOutput = config
-            runOnUiThread {
-                if (!isFinishing && !isDestroyed) startJoinFor(config)
-            }
-        }
-
-        override fun onCorsNeedsTelegram() {
-            // No credential available and none could be derived implicitly.
-            // Surface the state — the fix is adding the subscription link,
-            // the same one used for the xray servers.
-            runOnUiThread {
-                mainFragment()?.onStatusTextChanged(getString(R.string.cors_status_auth_required))
-            }
-        }
-
-        override fun onCorsClaimed(username: String) {
-            appendLog("Cors.Connect: authorized as $username")
-            runOnUiThread {
-                mainFragment()?.onStatusTextChanged(getString(R.string.cors_status_claimed, username))
-                settingsFragment()?.refresh()
-            }
-        }
-
-        override fun onCorsFailed(message: String) {
-            // Ignore late failures from a controller the user already cancelled.
-            if (corsController == null) return
-            bypass.whitelist.debug.DebugControlServer.lastError = "Cors.Connect: $message"
-            appendLog("Cors.Connect: $message")
-            runOnUiThread {
-                corsController?.stop()
-                corsController = null
-                corsPendingOutput = null
-                // Previously only a Toast: lastStatus never left its idle value,
-                // so the hero/status line showed nothing while the flow died.
-                lastStatus = VpnStatus.CALL_FAILED
-                mainFragment()?.onConnectedChanged(false)
-                mainFragment()?.onStatusChanged(VpnStatus.CALL_FAILED)
-                mainFragment()?.onStatusTextChanged(message)
-                endConnectLogFailed(message)
-            }
-        }
-    }
-
-    override fun onDestinationSelected(config: CallConfig) {
-        Prefs.activeDestinationId = config.id
-        mainFragment()?.onDestinationsChanged()
-    }
-
-    override fun onDestinationsChanged() {
-        mainFragment()?.onDestinationsChanged()
     }
 
     override fun onOnboardingSignedIn() {
@@ -675,18 +493,6 @@ class MainActivity :
         visit(supportFragmentManager)
     }
 
-    override fun onTunnelModeChanged(mode: TunnelMode) {
-        fullReset()
-    }
-
-    override fun onForgetAllDestinations() {
-        Prefs.savedDestinations = emptyList()
-        Prefs.activeDestinationId = ""
-        mainFragment()?.onDestinationsChanged()
-        Toast.makeText(this, R.string.settings_toast_destinations_cleared, Toast.LENGTH_SHORT)
-            .show()
-    }
-
     override fun onForgetAllXrayServers() {
         Prefs.forgetAllXrayServers()
         mainFragment()?.onXrayServersChanged()
@@ -699,16 +505,6 @@ class MainActivity :
         App.applyTheme(Prefs.themeMode)
         settingsFragment()?.refresh()
         Toast.makeText(this, R.string.settings_toast_reset_done, Toast.LENGTH_SHORT).show()
-    }
-
-    override fun onCorsForgetInstance() = forgetCorsInstance()
-
-    override fun onCorsBaseUrlChanged() {
-        // corsClient captured the base URL at construction; rebuild it so the
-        // next Cors.Connect flow uses the newly configured server. An in-flight
-        // controller keeps its old client and finishes against the prior server.
-        corsClient = CorsClient()
-        appendLog("Cors.Connect: server URL updated")
     }
 
     override fun activityLogLines(): List<String> {
@@ -762,10 +558,10 @@ class MainActivity :
     }
 
     override fun onConnectRetry() {
-        onConnectPressed(ConnectTarget.WhitelistBypass(Prefs.corsServiceId))
+        Prefs.activeXrayServer?.let { onConnectPressed(ConnectTarget.Xray(it)) }
     }
 
-    override fun appendLog(message: String) {
+    fun appendLog(message: String) {
         logWriter.append(message)
         bypass.whitelist.debug.DebugControlServer.log(message)
         if (connectLogActive) runOnUiThread { mainFragment()?.connectLogAppend(message) }
@@ -775,81 +571,6 @@ class MainActivity :
                 overlayLogsScroll.post { overlayLogsScroll.fullScroll(View.FOCUS_DOWN) }
             }
         }
-    }
-
-    override fun onJoinStatusText(text: String) {
-        if (resetInProgress) return
-        runOnUiThread { mainFragment()?.onStatusTextChanged(text) }
-    }
-
-    private var blinkLoginLink: String? = null
-
-    override fun onLoginLink(link: String) {
-        runOnUiThread {
-            blinkLoginLink = link
-            showBlinkLoginSheet()
-        }
-    }
-
-    private fun showBlinkLoginSheet() {
-        val link = blinkLoginLink ?: return
-        val shown = supportFragmentManager.findFragmentByTag(bypass.whitelist.ui.BlinkLoginSheet.TAG) as? bypass.whitelist.ui.BlinkLoginSheet
-        if (shown != null) {
-            shown.updateLink(link)
-            return
-        }
-        if (isDestroyed || supportFragmentManager.isStateSaved) return
-        bypass.whitelist.ui.BlinkLoginSheet.show(supportFragmentManager, link) { onJoinCancel() }
-    }
-
-    private fun dismissBlinkLoginSheet() {
-        blinkLoginLink = null
-        val shown = supportFragmentManager.findFragmentByTag(bypass.whitelist.ui.BlinkLoginSheet.TAG) as? bypass.whitelist.ui.BlinkLoginSheet
-        shown?.dismissAllowingStateLoss()
-    }
-
-    override fun onJoinStatus(status: VpnStatus) {
-        if (status != VpnStatus.ACTION_REQUIRED_LOGIN) runOnUiThread { dismissBlinkLoginSheet() }
-        if (resetInProgress && status != VpnStatus.CALL_FAILED) return
-        TunnelVpnService.instance?.updateStatus(status)
-        ProxyService.instance?.updateStatus(status)
-        lastStatus = status
-        if (status == VpnStatus.CALL_FAILED) bypass.whitelist.debug.DebugControlServer.lastError = "CALL_FAILED"
-        runOnUiThread {
-            if (status == VpnStatus.CALL_FAILED) {
-                fullReset()
-                lastStatus = VpnStatus.CALL_FAILED
-                mainFragment()?.onStatusChanged(VpnStatus.CALL_FAILED)
-                if (connectLogActive) endConnectLogFailed(getString(VpnStatus.CALL_FAILED.labelRes))
-                return@runOnUiThread
-            }
-            mainFragment()?.onStatusChanged(status)
-            if (status == VpnStatus.TUNNEL_ACTIVE) {
-                endConnectLogConnected()
-                connected = true
-                mainFragment()?.onConnectedChanged(true)
-                maybeAdoptManualCallLink()
-            }
-        }
-    }
-
-    /** Link of the last manual (non-controller) call join, for [maybeAdoptManualCallLink]. */
-    private var manualJoinLink: String? = null
-
-    /**
-     * A call link the user added by hand (typically one the VK bot sent) has
-     * no controller behind it, so its relay instance used to die at the
-     * server's 5-minute temp TTL. Once the tunnel is up, hand it to a
-     * controller that claims it to this user's account (subscription link
-     * = authorization) and heartbeats it like the normal flow.
-     */
-    private fun maybeAdoptManualCallLink() {
-        if (corsController != null) return
-        val link = manualJoinLink ?: return
-        manualJoinLink = null
-        appendLog("Cors.Connect: adopting connected call for lifetime extension")
-        corsController = CorsInstanceController(applicationContext, corsClient, corsHost)
-            .also { it.adoptConnectedLink(link) }
     }
 
     override fun pushSubPage(fragment: Fragment) {
@@ -906,33 +627,6 @@ class MainActivity :
         }
     }
 
-    override fun onJoinCancel() {
-        runOnUiThread { dismissBlinkLoginSheet() }
-        pendingConnectTarget = null
-        runOnUiThread { fullReset() }
-    }
-
-    override fun setJoinUiVisible(visible: Boolean) {
-        runOnUiThread { setJoinOverlayVisible(visible) }
-    }
-
-    override fun requestVpn() {
-        // qWDTT has no local SOCKS, so it always runs as a VPN.
-        if (Prefs.proxyOnly && bypass.whitelist.tunnel.QwdttController.active == null) {
-            appendLog("Proxy only mode, skipping VPN")
-            startService(Intent(this, ProxyService::class.java))
-            onJoinStatus(VpnStatus.TUNNEL_ACTIVE)
-            return
-        }
-        if (TunnelServiceState.hasForeignVpn(this)) {
-            appendLog("Another VPN is active, requesting system VPN switch")
-            mainFragment()?.onStatusTextChanged(getString(R.string.status_requesting_replacement))
-        }
-        pendingVpnStart = ::startVpnService
-        val intent = VpnService.prepare(this)
-        if (intent != null) vpnLauncher.launch(intent) else startVpnService()
-    }
-
     // ---- Standard Xray connection flow -----------------------------------
 
     private fun startXrayConnect(server: XrayServer) {
@@ -952,9 +646,6 @@ class MainActivity :
             fullReset()
         }
 
-        // See the matching comment in startJoinFor: keeps the Main screen's
-        // "Mode" stat correct for every Xray-connect entry point, not just
-        // list selection.
         Prefs.connectionMode = ConnectionMode.XRAY
 
         logWriter.reset()
@@ -1038,8 +729,7 @@ class MainActivity :
             "connect" -> {
                 intent.removeExtra(bypass.whitelist.debug.DebugControlServer.EXTRA_CMD)
                 val xray = Prefs.activeXrayServer
-                if (Prefs.connectionMode == ConnectionMode.XRAY && xray != null) onConnectPressed(ConnectTarget.Xray(xray))
-                else onConnectPressed(ConnectTarget.WhitelistBypass(Prefs.corsServiceId))
+                if (xray != null) onConnectPressed(ConnectTarget.Xray(xray))
                 return
             }
             "disconnect" -> {
@@ -1101,9 +791,6 @@ class MainActivity :
                 appendLog("Cors.Connect: received Telegram initData")
                 mainFragment()?.onStatusTextChanged(getString(R.string.cors_status_claiming))
                 settingsFragment()?.refresh()
-                // If a flow is in progress, resume its claim; otherwise the stored
-                // initData will be used on the next connect.
-                if (corsController != null) corsController?.resumeClaim()
             }
             return
         }
@@ -1112,12 +799,7 @@ class MainActivity :
         val isConnecting = lastStatus == VpnStatus.CONNECTING
         if (!connected && !isConnecting && !TunnelServiceState.isAnyTunnelComponentRunning(this)) {
             val xray = Prefs.activeXrayServer
-            when {
-                Prefs.connectionMode == ConnectionMode.XRAY && xray != null ->
-                    onConnectPressed(ConnectTarget.Xray(xray))
-                Prefs.activeDestination != null -> onConnectPressed(Prefs.activeDestination!!)
-                else -> onConnectPressed(ConnectTarget.WhitelistBypass(Prefs.corsServiceId))
-            }
+            if (xray != null) onConnectPressed(ConnectTarget.Xray(xray))
         } else if (connected) {
             onDisconnectPressed()
         }
@@ -1344,96 +1026,6 @@ class MainActivity :
         }
     }
 
-    private fun startJoinFor(config: CallConfig) {
-        if (resetInProgress) {
-            pendingConnectTarget = ConnectTarget.Instance(config)
-            appendLog("Queued connect after previous session stops")
-            mainFragment()?.onStatusTextChanged(getString(R.string.status_stopping_previous))
-            return
-        }
-        if (TunnelServiceState.isAnyTunnelComponentRunning(this) || !PortGuard.isPortAvailable(Prefs.socksPort)) {
-            pendingConnectTarget = ConnectTarget.Instance(config)
-            appendLog("Waiting for previous local tunnel to stop")
-            fullReset()
-            return
-        }
-        val url = config.url.trim()
-        if (url.isEmpty()) return
-        if (!connectLogActive) beginConnectLog()
-        // Remember links joined without the Cors.Connect controller (manual
-        // destinations) so the instance can be adopted once connected.
-        manualJoinLink = if (corsController == null && config.platform != CallPlatform.QWDTT) url else null
-
-        // Belt-and-suspenders: every instance connection funnels through here
-        // (list selection + hero press, the Cors.Connect auto-provision flow,
-        // queued reconnects after a reset, the auto-start intent), so fixing
-        // the mode here guarantees the Main screen's "Mode" stat can never be
-        // left showing "Xray" from a previously selected Xray server — even
-        // if some future caller forgets to set it before calling this.
-        Prefs.connectionMode = ConnectionMode.INSTANCE
-
-        val platform = config.platform
-        if (Prefs.activeTunnelMode == TunnelMode.DC &&
-            (platform == CallPlatform.TELEMOST || platform == CallPlatform.DION)
-        ) {
-            Toast.makeText(this, R.string.dc_mode_not_supported, Toast.LENGTH_SHORT).show()
-        }
-
-        if (connected) {
-            fullReset()
-        }
-
-        activeJoinUrl = url
-        logWriter.reset()
-        runOnUiThread { logsFragment()?.refresh() }
-        appendLog("Loading: " + if (platform == CallPlatform.QWDTT) "qwdtt://***" else maskUrl(url))
-        lastStatus = VpnStatus.CONNECTING
-        mainFragment()?.onStatusChanged(VpnStatus.CONNECTING)
-        mainFragment()?.onConnectedChanged(false)
-
-        if (platform == CallPlatform.QWDTT) {
-            setJoinOverlayVisible(false)
-            supportFragmentManager.beginTransaction()
-                .replace(R.id.joinOverlayContainer, bypass.whitelist.ui.QwdttFragment.newInstance(url))
-                .commit()
-            return
-        }
-
-        val headlessMode =
-            Prefs.headless || platform == CallPlatform.WBSTREAM || platform == CallPlatform.DION ||
-                platform == CallPlatform.BITRIX || platform == CallPlatform.BLINK
-
-        if (headlessMode && platform != CallPlatform.VK) {
-            setJoinOverlayVisible(false)
-            activeHeadlessController = HeadlessJoinController(
-                applicationInfo.nativeLibraryDir,
-                filesDir,
-                this,
-                platform,
-                url,
-            ).also { it.start() }
-            return
-        }
-
-        val joinFragment = if (headlessMode) {
-            HeadlessVkFragment.newInstance(url)
-        } else {
-            JsHookJoinFragment.newInstance(url)
-        }
-
-        setJoinOverlayVisible(!headlessMode)
-
-        supportFragmentManager.beginTransaction()
-            .replace(R.id.joinOverlayContainer, joinFragment)
-            .commit()
-    }
-
-    private fun startVpnService() {
-        startService(Intent(this, TunnelVpnService::class.java))
-        appendLog("VPN start requested")
-        onJoinStatus(VpnStatus.STARTING)
-    }
-
     private fun onDisconnectFromService() {
         if (resetInProgress) {
             maybeFinishReset()
@@ -1441,10 +1033,6 @@ class MainActivity :
         }
         connected = false
         lastStatus = null
-        // Otherwise the instance (and its key) would be kept alive by heartbeats.
-        corsController?.stop()
-        corsController = null
-        closeActiveHeadlessController()
         removeJoinFragment()
         setJoinOverlayVisible(false)
         mainFragment()?.onConnectedChanged(false)
@@ -1457,26 +1045,13 @@ class MainActivity :
         val resetId = ++resetGeneration
         connected = false
         lastStatus = VpnStatus.STOPPING
-        val controller = activeHeadlessController
-        activeHeadlessController = null
-        activeJoinUrl = ""
-
-        // Tell the server to stop the spawned Cors.Connect instance too.
-        corsController?.stop()
-        corsController = null
-        corsPendingOutput = null
-
         removeJoinFragment()
-        TunnelVpnService.requestStop(this)
-        ProxyService.requestStop(this)
         XrayVpnService.requestStop(this)
-        HeadlessSessionService.requestStop(this)
         setJoinOverlayVisible(false)
         mainFragment()?.onConnectedChanged(false)
         mainFragment()?.onStatusChanged(VpnStatus.STOPPING)
         mainFragment()?.onStatusTextChanged(getString(R.string.status_stopping_previous))
         thread(name = "full-reset-shutdown") {
-            controller?.close()
             var attempts = 0
             // 90 x 100ms = 9s: covers the 8s hard stop cap in Tunnel/Xray
             // services, so a hung native engine shutdown resolves via its
@@ -1485,7 +1060,6 @@ class MainActivity :
             while (
                 attempts < 90 &&
                 (TunnelServiceState.isAnyTunnelComponentRunning(this@MainActivity) ||
-                    !PortGuard.isPortAvailable(Prefs.socksPort) ||
                     !PortGuard.isPortAvailable(Prefs.xraySocksPort))
             ) {
                 if (!isResetCurrent(resetId)) return@thread
@@ -1493,7 +1067,7 @@ class MainActivity :
                 attempts++
             }
             if (!isResetCurrent(resetId)) return@thread
-            if (TunnelServiceState.isAnyTunnelComponentRunning(this@MainActivity) || !PortGuard.isPortAvailable(Prefs.socksPort) || !PortGuard.isPortAvailable(Prefs.xraySocksPort)) {
+            if (TunnelServiceState.isAnyTunnelComponentRunning(this@MainActivity) || !PortGuard.isPortAvailable(Prefs.xraySocksPort)) {
                 // Force phase: repeat the stop requests and kill whatever
                 // process still holds the local SOCKS ports (the relay
                 // subprocess is the usual suspect — a graceful stop can hang
@@ -1507,20 +1081,14 @@ class MainActivity :
                 }
                 var stuckAfterForce = true
                 for (round in 1..3) {
-                    TunnelVpnService.requestStop(this@MainActivity)
-                    ProxyService.requestStop(this@MainActivity)
                     XrayVpnService.requestStop(this@MainActivity)
-                    HeadlessSessionService.requestStop(this@MainActivity)
-                    PortGuard.ensurePortFree(Prefs.socksPort)
                     PortGuard.ensurePortFree(Prefs.xraySocksPort)
                     Thread.sleep(300)
                     if (!isResetCurrent(resetId)) return@thread
                     // Ports free = the local tunnel (relay/bridge) is really
                     // dead; remaining "running" service flags clear on their
                     // own stop intents and don't block a fresh connect.
-                    if (PortGuard.isPortAvailable(Prefs.socksPort) &&
-                        PortGuard.isPortAvailable(Prefs.xraySocksPort)
-                    ) {
+                    if (PortGuard.isPortAvailable(Prefs.xraySocksPort)) {
                         stuckAfterForce = false
                         break
                     }
@@ -1535,7 +1103,7 @@ class MainActivity :
                 }
             }
             if (!isResetCurrent(resetId)) return@thread
-            if (TunnelServiceState.isAnyTunnelComponentRunning(this@MainActivity) || !PortGuard.isPortAvailable(Prefs.socksPort) || !PortGuard.isPortAvailable(Prefs.xraySocksPort)) {
+            if (TunnelServiceState.isAnyTunnelComponentRunning(this@MainActivity) || !PortGuard.isPortAvailable(Prefs.xraySocksPort)) {
                 runOnUiThread {
                     if (isResetCurrent(resetId)) {
                         forceUnlockReset(getString(R.string.status_still_shutting_down))
@@ -1555,11 +1123,10 @@ class MainActivity :
     private fun maybeFinishReset(expectedResetId: Long? = null) {
         if (!resetInProgress) return
         if (expectedResetId != null && expectedResetId != resetGeneration) return
-        if (TunnelServiceState.isAnyTunnelComponentRunning(this) || !PortGuard.isPortAvailable(Prefs.socksPort) || !PortGuard.isPortAvailable(Prefs.xraySocksPort)) return
+        if (TunnelServiceState.isAnyTunnelComponentRunning(this) || !PortGuard.isPortAvailable(Prefs.xraySocksPort)) return
         resetInProgress = false
         connected = false
         lastStatus = null
-        activeJoinUrl = ""
         removeJoinFragment()
         setJoinOverlayVisible(false)
         mainFragment()?.onConnectedChanged(false)
@@ -1569,8 +1136,6 @@ class MainActivity :
         if (pendingTarget != null) {
             appendLog("Previous session stopped, starting new connection")
             when (pendingTarget) {
-                is ConnectTarget.WhitelistBypass -> startCorsConnect()
-                is ConnectTarget.Instance -> startJoinFor(pendingTarget.config)
                 is ConnectTarget.Xray -> startXrayConnect(pendingTarget.server)
             }
         }
@@ -1580,15 +1145,10 @@ class MainActivity :
         resetInProgress = false
         pendingConnectTarget = null
         connected = false
-        activeJoinUrl = ""
-        lastStatus = if (PortGuard.isPortAvailable(Prefs.socksPort) && PortGuard.isPortAvailable(Prefs.xraySocksPort)) VpnStatus.CALL_DISCONNECTED else VpnStatus.PORT_BUSY
-        closeActiveHeadlessController()
+        lastStatus = if (PortGuard.isPortAvailable(Prefs.xraySocksPort)) VpnStatus.CALL_DISCONNECTED else VpnStatus.PORT_BUSY
         removeJoinFragment()
         setJoinOverlayVisible(false)
-        TunnelVpnService.requestStop(this)
-        ProxyService.requestStop(this)
         XrayVpnService.requestStop(this)
-        HeadlessSessionService.requestStop(this)
         mainFragment()?.onConnectedChanged(false)
         mainFragment()?.onStatusChanged(lastStatus ?: VpnStatus.CALL_DISCONNECTED)
         mainFragment()?.onStatusTextChanged(message)
@@ -1597,11 +1157,7 @@ class MainActivity :
         // the port a moment later, and without a sweeper it would stay busy
         // until the next app restart (the exact bug this fixes).
         thread(name = "force-unlock-sweep") {
-            TunnelVpnService.requestStop(this)
-            ProxyService.requestStop(this)
             XrayVpnService.requestStop(this)
-            HeadlessSessionService.requestStop(this)
-            PortGuard.ensurePortFree(Prefs.socksPort)
             PortGuard.ensurePortFree(Prefs.xraySocksPort)
         }
     }
@@ -1615,8 +1171,7 @@ class MainActivity :
      * ourselves in that case; otherwise just unlock.
      */
     private fun forceUnlockOrRestart(message: String) {
-        val portsStuck = !PortGuard.isPortAvailable(Prefs.socksPort) ||
-            !PortGuard.isPortAvailable(Prefs.xraySocksPort)
+        val portsStuck = !PortGuard.isPortAvailable(Prefs.xraySocksPort)
         if (portsStuck && !restartScheduled) {
             hardRestartProcess()
         } else {
@@ -1652,24 +1207,10 @@ class MainActivity :
         Runtime.getRuntime().exit(0)
     }
 
-    private fun closeActiveHeadlessController() {
-        val controller = activeHeadlessController
-        activeHeadlessController = null
-        if (controller != null) {
-            thread(name = "headless-shutdown") { controller.close() }
-        }
-    }
-
     private fun isResetCurrent(resetId: Long): Boolean =
         resetInProgress && resetGeneration == resetId
 
-    private fun shutdownJoinFragment() {
-        val fragment = supportFragmentManager.findFragmentById(R.id.joinOverlayContainer)
-        (fragment as? JoinSessionShutdown)?.shutdownSession()
-    }
-
     private fun removeJoinFragment() {
-        shutdownJoinFragment()
         if (isDestroyed || supportFragmentManager.isStateSaved) return
         val fragment = supportFragmentManager.findFragmentById(R.id.joinOverlayContainer)
         if (fragment != null) {
@@ -1684,7 +1225,6 @@ class MainActivity :
         private const val SUB_PAGE_TAG = "sub_page"
         private const val RESTART_REQUEST_CODE = 0x5245
         private const val STATE_CURRENT_TAB_ID = "current_tab_id"
-        private const val CALL_LINK = ""
         private const val TAB_MAIN = 0
         private const val TAB_SERVERS = 1
         private const val TAB_LOGS = 2

@@ -6,7 +6,7 @@ plugins {
 }
 
 val versionMajor = 0
-val versionMinor = 8
+val versionMinor = 9
 val versionPatch = 0
 val versionBuild = System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0
 
@@ -48,21 +48,6 @@ val corsAppToken: String = cfg("CORS_APP_TOKEN", "REPLACE_WITH_WB_APP_TOKEN")
 val corsTgBot: String = cfg("CORS_TG_BOT", "REPLACE_WITH_TELEGRAM_BOT_USERNAME")
 // ----------------------------------------------------------------------------
 
-// ---- VK relay fallback (see cc.cors.connect.api.VkLinkFallback) ------------
-// VK community access token (messages scope): used to call
-// messages.getHistory when beta.cors-fox.cc AND the Yandex Function proxy are
-// both unreachable. This token can also *send* messages as the bot if
-// extracted from the APK, so it's a live credential, not a static shared
-// secret — keep it out of source the same way as corsAppToken above. While
-// left as the placeholder, the fallback is simply disabled (see
-// VkLinkFallback.isConfigured).
-val vkCommunityToken: String = cfg("VK_COMMUNITY_TOKEN", "")
-// The relay conversation's peer id (the community admin's VK numeric id) —
-// must match WB_VK_RELAY_PEER_ID on the server.
-val vkRelayPeerId: String = cfg("VK_RELAY_PEER_ID", "")
-val vkApiVersion: String = cfg("VK_API_VERSION", "5.199")
-// ----------------------------------------------------------------------------
-
 android {
     namespace = "bypass.whitelist"
     compileSdk {
@@ -81,9 +66,6 @@ android {
         buildConfigField("String", "CORS_BASE_URL", "\"$corsBaseUrl\"")
         buildConfigField("String", "CORS_APP_TOKEN", "\"$corsAppToken\"")
         buildConfigField("String", "CORS_TG_BOT", "\"$corsTgBot\"")
-        buildConfigField("String", "VK_COMMUNITY_TOKEN", "\"$vkCommunityToken\"")
-        buildConfigField("String", "VK_RELAY_PEER_ID", "\"$vkRelayPeerId\"")
-        buildConfigField("String", "VK_API_VERSION", "\"$vkApiVersion\"")
     }
 
     buildFeatures {
@@ -93,7 +75,6 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            pickFirsts.add("**/libgojni.so")
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

@@ -16,18 +16,12 @@ import org.json.JSONObject
  * starts). Xray-core *is* the tun2socks bridge here — there is no separate
  * native tun2socks step, and no local SOCKS5 inbound to expose on loopback.
  *
- * Two outbound shapes are supported, covering both connection types this app
- * has:
- * - [buildForXrayServer]: outbound is the imported [XrayServer] (standard
- *   Xray connection mode, [bypass.whitelist.tunnel.XrayVpnService]).
- * - [buildForLocalUpstream]: outbound is a `socks` client pointed at
- *   `127.0.0.1:<port>` — the local SOCKS5 the instance/call relay subprocess
- *   already exposes (see `HeadlessRelayController`/`RelayController`). This
- *   is what [bypass.whitelist.tunnel.TunnelVpnService] uses: it reuses
- *   Xray-core purely as a TUN-to-local-SOCKS5 bridge for the instance/call
- *   flow, replacing the old `androidbind.Androidbind` native tun2socks call
- *   (which requires a JNI shared library that isn't part of this app's
- *   `mobile.aar` — only a subprocess-mode executable is).
+ * [buildForXrayServer]: outbound is the imported [XrayServer] (standard
+ * Xray connection mode, [bypass.whitelist.tunnel.XrayVpnService]). Only the
+ * app's own inbounds are ever emitted — inbounds from subscription JSON
+ * templates (socks 10808 / http 10809 etc.) are never used: servers are
+ * imported as outbounds only (see [XrayServer.toOutboundJson]). No API /
+ * stats / metrics inbounds either.
  *
  * Device-wide split tunneling (per-app allow/deny) is handled entirely by
  * [bypass.whitelist.tunnel.VpnBuilder] via `VpnService.Builder`, before the fd
@@ -53,10 +47,8 @@ object XrayConfigBuilder {
         )
 
     /**
-     * Loopback SOCKS5 inbound for Xray server mode, on the same port/creds
-     * the instance mode's relay uses (the two modes never run at once — a
-     * connect in the other mode always tears the tunnel down first). It
-     * exists purely for the UI's per-service availability checks: they run
+     * Loopback SOCKS5 inbound for Xray server mode. It exists purely for the
+     * UI's per-service availability checks: they run
      * in the app process (excluded from the VPN) and need a way to dial
      * *through* the core. A plain SOCKS CONNECT to host:443 measures exactly
      * what the user cares about — can the tunnel reach the site — without
@@ -68,11 +60,9 @@ object XrayConfigBuilder {
         put("tag", "socks-in")
         put("protocol", "socks")
         put("listen", "127.0.0.1")
-        // Xray-server mode has its own loopback port (Ports.DEFAULT_XRAY_SOCKS,
-        // 1081) — NOT Prefs.socksPort (1080), which the Whitelist Bypass relay
-        // owns. Sharing it meant a still-releasing relay after a Whitelist
-        // Bypass disconnect made the next Xray connect fail to bind 1080, and
-        // the app got stuck on "previous session still running" until restart.
+        // Random high port per process + random per-process credentials (see
+        // Ports.loopbackSocks / SocksAuth): no fixed, unauthenticated local
+        // proxy port that other apps on the device could find and use.
         put("port", Prefs.xraySocksPort)
         put(
             "settings",
@@ -90,17 +80,6 @@ object XrayConfigBuilder {
             },
         )
     }
-
-    /**
-     * Instance/call mode ([bypass.whitelist.tunnel.TunnelVpnService]): outbound
-     * is the local relay's own SOCKS5 (`127.0.0.1:<port>`), which already
-     * forwards arbitrary UDP/TCP — including raw DNS packets — over the
-     * WebRTC data channel without the limitation [buildForXrayServer] is
-     * working around. Left on the old `routeDnsThroughProxy = false` behavior
-     * unchanged so this already-working path can't regress.
-     */
-    fun buildForLocalUpstream(host: String, port: Int, user: String, pass: String, mtu: Int): String =
-        build(mtu = mtu, outbound = buildSocksOutbound("proxy", host, port, user, pass), routeDnsThroughProxy = false)
 
     private fun build(
         mtu: Int,
@@ -188,25 +167,12 @@ object XrayConfigBuilder {
         }
     }
 
-    /** A `socks` outbound pointed at a local SOCKS5 proxy already listening on loopback. */
-    private fun buildSocksOutbound(tag: String, host: String, port: Int, user: String, pass: String): JSONObject {
-        val server = JSONObject().put("address", host).put("port", port)
-        if (user.isNotBlank()) {
-            server.put("users", JSONArray().put(JSONObject().put("user", user).put("pass", pass)))
-        }
-        return JSONObject().apply {
-            put("tag", tag)
-            put("protocol", "socks")
-            put("settings", JSONObject().put("servers", JSONArray().put(server)))
-        }
-    }
-
     /**
      * `routeDnsThroughProxy = false` (instance/local-upstream mode) keeps the
      * original behavior: `"localhost"` tells Xray-core to resolve using
      * whatever system resolver is available in-process — irrelevant to actual
      * packet forwarding either way, since that path never depends on Xray's
-     * own DNS client (see [buildForLocalUpstream]'s doc comment).
+     * own DNS client.
      *
      * `routeDnsThroughProxy = true` (standard Xray server mode) instead:
      *  - tags this block `dns_in` so [buildRouting] can route Xray-core's own

@@ -70,8 +70,7 @@ enum class XrayProtocol(val wireValue: String) {
 }
 
 /**
- * A single imported Xray server ("connection"), analogous to [bypass.whitelist.tunnel.CallConfig]
- * for the instance/call flow. Either added manually from a single share link, or
+ * A single imported Xray server ("connection"). Either added manually from a single share link, or
  * expanded from an [XraySubscription].
  *
  * Field reuse across protocols (kept to avoid a per-protocol model split):

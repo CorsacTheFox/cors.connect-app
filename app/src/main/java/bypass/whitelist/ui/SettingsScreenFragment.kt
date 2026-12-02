@@ -9,7 +9,6 @@ import androidx.fragment.app.Fragment
 import bypass.whitelist.BuildConfig
 import bypass.whitelist.R
 import bypass.whitelist.tunnel.SplitTunnelingMode
-import bypass.whitelist.tunnel.TunnelMode
 import bypass.whitelist.util.AppUpdater
 import bypass.whitelist.util.BatteryOptimizer
 import bypass.whitelist.util.Prefs
@@ -22,12 +21,8 @@ import bypass.whitelist.util.Prefs
 class SettingsScreenFragment : Fragment(R.layout.fragment_settings_screen) {
 
     interface Host {
-        fun onTunnelModeChanged(mode: TunnelMode)
-        fun onForgetAllDestinations()
         fun onForgetAllXrayServers()
         fun onResetAllSettings()
-        fun onCorsForgetInstance()
-        fun onCorsBaseUrlChanged()
     }
 
     private lateinit var ui: SettingsUi
@@ -57,22 +52,6 @@ class SettingsScreenFragment : Fragment(R.layout.fragment_settings_screen) {
         val section = ui.newSection(R.string.settings_section_connection)
         val card = ui.sectionCard(section)
 
-        ui.addRow(card, R.drawable.ic_setting_tunnel, getString(R.string.settings_row_tunnel_mode), null, getString(Prefs.tunnelMode.labelRes)) {
-            ChoiceActionSheet.show(
-                manager = parentFragmentManager,
-                title = getString(R.string.settings_row_tunnel_mode),
-                options = TunnelMode.entries.map { ChoiceActionSheet.Option(it.name, getString(it.labelRes)) },
-                selectedId = Prefs.tunnelMode.name,
-            ) { picked ->
-                val newMode = TunnelMode.valueOf(picked.id)
-                if (newMode != Prefs.tunnelMode) {
-                    Prefs.tunnelMode = newMode
-                    host()?.onTunnelModeChanged(newMode)
-                    rebuild()
-                }
-            }
-        }
-
         val splitSummary = if (Prefs.splitTunnelingMode == SplitTunnelingMode.NONE) {
             getString(Prefs.splitTunnelingMode.labelRes)
         } else {
@@ -82,29 +61,8 @@ class SettingsScreenFragment : Fragment(R.layout.fragment_settings_screen) {
             (activity as? MainActivityHost)?.pushSubPage(SplitTunnelingScreenFragment())
         }
 
-        ui.addRow(card, R.drawable.ic_setting_proxy, getString(R.string.settings_row_proxy), getString(R.string.settings_row_proxy_sub, Prefs.socksPort), null) {
-            ProxyActionSheet.show(parentFragmentManager) { rebuild() }
-        }
-
         ui.addRow(card, R.drawable.ic_setting_dns, getString(R.string.settings_row_dns), getString(Prefs.dnsMode.labelRes), null) {
             DnsActionSheet.show(parentFragmentManager) { rebuild() }
-        }
-
-        ui.addRow(card, R.drawable.ic_setting_proxy, getString(R.string.settings_row_link_method), null, getString(Prefs.corsLinkMethod.labelRes)) {
-            ChoiceActionSheet.show(
-                manager = parentFragmentManager,
-                title = getString(R.string.settings_row_link_method),
-                options = cc.cors.connect.cors.CorsLinkMethod.entries.map {
-                    ChoiceActionSheet.Option(it.name, getString(it.labelRes))
-                },
-                selectedId = Prefs.corsLinkMethod.name,
-            ) { picked ->
-                val newMethod = cc.cors.connect.cors.CorsLinkMethod.valueOf(picked.id)
-                if (newMethod != Prefs.corsLinkMethod) {
-                    Prefs.corsLinkMethod = newMethod
-                    rebuild()
-                }
-            }
         }
 
         return section

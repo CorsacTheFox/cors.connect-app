@@ -9,7 +9,6 @@ import androidx.fragment.app.Fragment
 import bypass.whitelist.R
 import bypass.whitelist.tunnel.ConnectTarget
 import bypass.whitelist.tunnel.ConnectionMode
-import bypass.whitelist.tunnel.TunnelMode
 import bypass.whitelist.tunnel.VpnStatus
 import bypass.whitelist.util.Prefs
 import bypass.whitelist.xray.XrayServer
@@ -26,10 +25,6 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
         when {
             // Xray share link -> the "add server" sheet as before.
             scanned.isSupportedXrayShareLink() ->
-                AddXraySubscriptionSheet.show(parentFragmentManager, scanned)
-            // A call link (VK / Telemost / WB Stream / DION) -> same sheet,
-            // which auto-detects the type and saves it as a destination.
-            bypass.whitelist.tunnel.CallPlatform.isCallLink(scanned) ->
                 AddXraySubscriptionSheet.show(parentFragmentManager, scanned)
             // Any other http(s) URL is a subscription link — `…/sub/<token>`
             // or a custom sub domain like `https://subs.example/<token>` (no
@@ -103,8 +98,7 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
         container.bindHero(connected = isHostConnected(), status = hostStatus())
         if (!isResumed) container.pauseAnimations()
 
-        // The only thing left to "add" is an Xray subscription/server — the
-        // Whitelist Bypass entry is fixed and always in the list.
+        // The only thing to "add" is an Xray subscription/server.
         container.onAddCallClicked = { AddXraySubscriptionSheet.show(parentFragmentManager) }
         container.onRefreshSubscriptionsClicked = { refreshSubscriptions() }
         container.onPingCheckClicked = { content?.invalidatePings() }
@@ -126,20 +120,8 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
             if (isHostConnected() || isHostConnecting()) {
                 host()?.onDisconnectPressed()
             } else {
-                when (Prefs.connectionMode) {
-                    ConnectionMode.INSTANCE -> {
-                        val destination = Prefs.activeDestination
-                        if (destination != null) {
-                            host()?.onConnectPressed(ConnectTarget.Instance(destination))
-                        } else {
-                            confirmWhitelistThenConnect {
-                                host()?.onConnectPressed(ConnectTarget.WhitelistBypass(Prefs.corsServiceId))
-                            }
-                        }
-                    }
-                    ConnectionMode.XRAY -> Prefs.activeXrayServer?.let {
-                        host()?.onConnectPressed(ConnectTarget.Xray(it))
-                    }
+                Prefs.activeXrayServer?.let {
+                    host()?.onConnectPressed(ConnectTarget.Xray(it))
                 }
             }
         }
@@ -157,20 +139,6 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
         }
         // Quick-access chips: the settings a user tweaks often, right on the
         // main screen instead of buried in the settings tab.
-        container.onQuickTunnelModeClicked = {
-            ChoiceActionSheet.show(
-                manager = parentFragmentManager,
-                title = getString(R.string.settings_row_tunnel_mode),
-                options = TunnelMode.entries.map { ChoiceActionSheet.Option(it.name, getString(it.labelRes)) },
-                selectedId = Prefs.tunnelMode.name,
-            ) { picked ->
-                val newMode = TunnelMode.valueOf(picked.id)
-                if (newMode != Prefs.tunnelMode) {
-                    Prefs.tunnelMode = newMode
-                    (activity as? SettingsScreenFragment.Host)?.onTunnelModeChanged(newMode)
-                }
-            }
-        }
         container.onQuickSplitClicked = {
             (activity as? MainActivityHost)?.pushSubPage(SplitTunnelingScreenFragment())
         }
@@ -191,19 +159,10 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
         }
         container.onEntrySelected = { target ->
             when (target) {
-                is ConnectTarget.WhitelistBypass -> {
-                    Prefs.corsServiceId = target.serviceId
-                    Prefs.activeDestinationId = ""
-                    Prefs.connectionMode = ConnectionMode.INSTANCE
-                }
                 is ConnectTarget.Xray -> {
                     Prefs.xrayAutoBest = false
                     Prefs.xrayActiveServerId = target.server.id
                     Prefs.connectionMode = ConnectionMode.XRAY
-                }
-                is ConnectTarget.Instance -> {
-                    Prefs.activeDestinationId = target.config.id
-                    Prefs.connectionMode = ConnectionMode.INSTANCE
                 }
             }
             container.refresh()
@@ -217,8 +176,6 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
         container.onEntryLongPressed = { target ->
             when (target) {
                 is ConnectTarget.Xray -> showServerRowMenu(target.server)
-                is ConnectTarget.Instance -> showDestinationRowMenu(target.config)
-                is ConnectTarget.WhitelistBypass -> content?.showServiceHelp(target.serviceName)
             }
         }
 
@@ -343,15 +300,6 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
         }
     }
 
-    /**
-     * Still called from [bypass.whitelist.MainActivity.onForgetAllDestinations]
-     * (Settings screen) — kept as a plain refresh now that the list no longer
-     * renders per-instance rows to bind.
-     */
-    fun onDestinationsChanged() {
-        content?.refresh()
-    }
-
     override fun onXrayServersChanged() {
         content?.bindXrayServers(Prefs.xraySavedServers, Prefs.xrayActiveServerId)
         // A subscription import can complete the implicit Cors.Connect
@@ -417,57 +365,6 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
         }
     }
 
-    private fun showDestinationRowMenu(config: bypass.whitelist.tunnel.CallConfig) {
-        MenuActionSheet.show(
-            manager = parentFragmentManager,
-            title = config.name,
-            subtitle = config.url,
-            items = listOf(
-                MenuActionSheet.MenuItem("active", getString(R.string.xray_server_menu_set_active), R.drawable.ic_check),
-                MenuActionSheet.MenuItem("rename", getString(R.string.xray_server_menu_rename), R.drawable.ic_action_pencil),
-                MenuActionSheet.MenuItem("delete", getString(R.string.xray_server_menu_delete), R.drawable.ic_setting_trash, danger = true),
-            ),
-        ) { item ->
-            when (item.id) {
-                "active" -> {
-                    Prefs.activeDestinationId = config.id
-                    Prefs.connectionMode = ConnectionMode.INSTANCE
-                    onDestinationsChanged()
-                }
-                "rename" -> promptRenameDestination(config)
-                "delete" -> confirmDeleteDestination(config)
-            }
-        }
-    }
-
-    private fun promptRenameDestination(config: bypass.whitelist.tunnel.CallConfig) {
-        InputActionSheet.show(
-            manager = parentFragmentManager,
-            title = getString(R.string.xray_server_rename_title),
-            fieldLabel = getString(R.string.sheet_field_name),
-            initialValue = config.name,
-        ) { newName ->
-            if (newName != config.name) {
-                Prefs.renameDestination(config.id, newName)
-                onDestinationsChanged()
-            }
-        }
-    }
-
-    private fun confirmDeleteDestination(config: bypass.whitelist.tunnel.CallConfig) {
-        ConfirmActionSheet.show(
-            manager = parentFragmentManager,
-            title = getString(R.string.xray_server_delete_title),
-            subtitle = getString(R.string.xray_server_delete_confirm, config.name),
-            confirmLabel = getString(R.string.confirm_delete),
-            cancelLabel = getString(R.string.sheet_cancel),
-            destructive = true,
-        ) {
-            Prefs.removeDestination(config.id)
-            onDestinationsChanged()
-        }
-    }
-
     private fun promptRenameServer(server: XrayServer) {
         InputActionSheet.show(
             manager = parentFragmentManager,
@@ -499,14 +396,7 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
     private fun refreshStats() {
         val view = content ?: return
         val uptimeMs = if (connectedSinceMs > 0L) System.currentTimeMillis() - connectedSinceMs else 0L
-        val modeLabel = when (Prefs.connectionMode) {
-            ConnectionMode.INSTANCE -> {
-                val active = Prefs.activeDestination
-                val mode = if (active != null) Prefs.activeTunnelMode.forPlatform(active.platform) else Prefs.tunnelMode
-                getString(mode.labelRes)
-            }
-            ConnectionMode.XRAY -> getString(R.string.stat_mode_xray)
-        }
+        val modeLabel = getString(R.string.stat_mode_xray)
         view.setStats(uptimeText = formatUptime(uptimeMs), mode = modeLabel)
         sampleThroughput(view)
     }
@@ -635,30 +525,4 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
     }
 
     private fun hostStatus(): VpnStatus? = host()?.currentStatus()
-
-    /**
-     * Whitelist Bypass works around carrier-level (LTE) blocking, so on a
-     * Wi-Fi / Ethernet network it usually does nothing useful. Ask for
-     * confirmation first when the active network isn't cellular; [connect] runs
-     * on confirm, or straight away when we're on mobile data or can't tell.
-     */
-    private fun confirmWhitelistThenConnect(connect: () -> Unit) {
-        val cm = context?.getSystemService(android.content.Context.CONNECTIVITY_SERVICE)
-            as? android.net.ConnectivityManager
-        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
-        val onCellular = caps == null ||
-            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)
-        if (onCellular) {
-            connect()
-            return
-        }
-        ConfirmActionSheet.show(
-            manager = parentFragmentManager,
-            title = getString(R.string.wb_confirm_title),
-            subtitle = getString(R.string.wb_confirm_sub),
-            confirmLabel = getString(R.string.wb_confirm_yes),
-            cancelLabel = getString(R.string.wb_confirm_no),
-            onConfirm = { connect() },
-        )
-    }
 }
