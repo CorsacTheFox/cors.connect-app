@@ -2,6 +2,7 @@ package bypass.whitelist.util
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -48,7 +49,10 @@ object ApkInstaller {
         io.execute {
             try {
                 val file = fetch(appContext, url)
-                notifyDone(appContext, title)
+                // The tap target matters when the app was backgrounded during the
+                // download: Android blocks startActivity from the background, so
+                // the notification is then the only way to reach the installer.
+                notifyDone(appContext, title, installIntent(appContext, file))
                 main.post { launchInstaller(appContext, file, url) }
             } catch (t: Throwable) {
                 notifyFailed(appContext)
@@ -117,16 +121,23 @@ object ApkInstaller {
         return out
     }
 
-    private fun launchInstaller(context: Context, file: File, url: String) {
+    /** Installer intent for the downloaded [file], or null if FileProvider can't expose it. */
+    private fun installIntent(context: Context, file: File): Intent? {
         val uri: Uri = try {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         } catch (_: Exception) {
-            fallBackToBrowser(context, url)
-            return
+            return null
         }
-        val intent = Intent(Intent.ACTION_VIEW).apply {
+        return Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    private fun launchInstaller(context: Context, file: File, url: String) {
+        val intent = installIntent(context, file) ?: run {
+            fallBackToBrowser(context, url)
+            return
         }
         try {
             context.startActivity(intent)
@@ -178,11 +189,18 @@ object ApkInstaller {
         )
     }
 
-    private fun notifyDone(context: Context, title: String) {
+    private fun notifyDone(context: Context, title: String, install: Intent?) {
         if (!canNotify(context)) return
+        val tap = install?.let {
+            PendingIntent.getActivity(
+                context, 0, it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
         manager(context)?.notify(
             NOTIF_ID,
             baseNotif(context)
+                .setContentIntent(tap)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle(title)
                 .setContentText("Загрузка завершена, нажмите для установки")
