@@ -487,8 +487,8 @@ class MainFragmentView(private val root: View) {
     /**
      * Server list: subscription servers whose remark contains
      * [RESTRICTED_MARKER] (the CDN bypass, "🛡 При ограничениях (CDN)") are
-     * highlighted in their own section on top; the rest follow under the
-     * regular section with the "auto (best)" row. Servers whose ping failed go
+     * listed in their own section at the bottom, below the regular section
+     * with the "auto (best)" row (auto never picks them, see [bestServer]). Servers whose ping failed go
      * to the collapsed "Unavailable" section.
      */
     private fun renderList() {
@@ -501,7 +501,7 @@ class MainFragmentView(private val root: View) {
         }
         if (unavailable.any { it.id == activeId }) unavailableExpanded = true
         val (restricted, regular) = available.partition { isRestrictedBypass(it) }
-        val entries: List<ConnectTarget> = (restricted + regular).map { ConnectTarget.Xray(it) }
+        val entries: List<ConnectTarget> = (regular + restricted).map { ConnectTarget.Xray(it) }
         val visibleEntries = if (collapsedToActive) {
             (entries + unavailable.map { ConnectTarget.Xray(it) }).filter { isActiveEntry(it) }
         } else {
@@ -513,14 +513,15 @@ class MainFragmentView(private val root: View) {
         val inflater = LayoutInflater.from(root.context)
         callsList.visibility = if (showConnectedCard) View.GONE else View.VISIBLE
         val sectioned = !showConnectedCard && !collapsedToActive
-        if (sectioned && restricted.isNotEmpty()) {
-            callsList.addView(buildSectionHeader(R.string.section_whitelists, first = true) { showWhitelistHelp() })
-        }
+        val restrictedBefore = visibleEntries.indexOfFirst { it is ConnectTarget.Xray && isRestrictedBypass(it.server) }
         visibleEntries.forEachIndexed { index, target ->
             val inCard = showConnectedCard
             if (sectioned && index == autoBefore) {
                 callsList.addView(buildSectionHeader(R.string.section_regular, first = index == 0) { showRegularHelp() })
                 callsList.addView(buildAutoBestRow(inflater))
+            }
+            if (sectioned && index == restrictedBefore) {
+                callsList.addView(buildSectionHeader(R.string.section_whitelists, first = index == 0) { showWhitelistHelp() })
             }
             val row = inflater.inflate(R.layout.item_call_row, if (inCard) connectedServerSlot else callsList, false)
             row.clipToOutline = true
@@ -573,9 +574,9 @@ class MainFragmentView(private val root: View) {
         is ConnectTarget.Xray -> !Prefs.xrayAutoBest && target.server.id == Prefs.xrayActiveServerId
     }
 
-    /** Lowest measured real delay among the servers, or null if none answered yet. */
+    /** Lowest measured real delay among the regular (non-CDN) servers, or null if none answered yet. */
     private fun bestServer(): XrayServer? = currentServers
-        .filter { (pingCache[it.id] ?: -1) >= 0 && speedCache[it.id] != -1.0 }
+        .filter { (pingCache[it.id] ?: -1) >= 0 && speedCache[it.id] != -1.0 && !isRestrictedBypass(it) }
         .minByOrNull { pingCache[it.id]!! }
 
     /**
