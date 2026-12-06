@@ -1,6 +1,6 @@
 package cc.cors.connect.cors
 
-import bypass.whitelist.App
+import cc.cors.connect.app.App
 
 /** Tiny indirection so background workers can resolve string resources by name. */
 object AppRes {

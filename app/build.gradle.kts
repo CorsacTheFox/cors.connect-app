@@ -7,7 +7,7 @@ plugins {
 
 val versionMajor = 0
 val versionMinor = 9
-val versionPatch = 2
+val versionPatch = 3
 val versionBuild = System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0
 
 // Legacy builds (the "0.3" release) already shipped versionCode 1_000_000
@@ -49,7 +49,7 @@ val corsTgBot: String = cfg("CORS_TG_BOT", "REPLACE_WITH_TELEGRAM_BOT_USERNAME")
 // ----------------------------------------------------------------------------
 
 android {
-    namespace = "bypass.whitelist"
+    namespace = "cc.cors.connect.app"
     compileSdk {
         version = release(36)
     }

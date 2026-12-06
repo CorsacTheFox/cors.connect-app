@@ -1,11 +1,11 @@
 package cc.cors.connect.api
 
-import bypass.whitelist.App
-import bypass.whitelist.BuildConfig
-import bypass.whitelist.tunnel.TunnelServiceState
-import bypass.whitelist.util.Net
-import bypass.whitelist.util.Prefs
-import bypass.whitelist.util.SocksAuth
+import cc.cors.connect.app.App
+import cc.cors.connect.app.BuildConfig
+import cc.cors.connect.app.tunnel.TunnelServiceState
+import cc.cors.connect.app.util.Net
+import cc.cors.connect.app.util.Prefs
+import cc.cors.connect.app.util.SocksAuth
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.Inet4Address

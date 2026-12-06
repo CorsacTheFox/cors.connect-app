@@ -209,7 +209,7 @@
     <string name="settings_section_advanced">More</string>
     <string name="settings_advanced_title">Advanced settings</string>
     <string name="settings_row_advanced">Advanced settings</string>
-    <string name="settings_row_advanced_sub">Video, autofill, Xray, service and reset</string>
+    <string name="settings_row_advanced_sub">Video, Xray, service and reset</string>
     <string name="settings_row_update">Updates</string>
     <string name="settings_row_update_sub">Current version %1$s · check GitHub for a newer build</string>
     <string name="settings_row_battery">Battery optimization</string>
@@ -268,7 +268,7 @@
     <string name="cors_toast_signed_out">Signed out</string>
     <string name="cors_toast_signed_in">Signed in as %1$s</string>
 
-    <string name="fgs_justification_vpn">Manages VPN tunnel for network traffic bypass and routing.</string>
+    <string name="fgs_justification_vpn">Manages the VPN tunnel and routing of network traffic.</string>
 
     <!-- Onboarding (Nocturne redesign prototype 1a) -->
     <string name="ob_title">Quick start</string>

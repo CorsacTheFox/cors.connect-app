@@ -1,6 +1,6 @@
 package cc.cors.connect.cors
 
-import bypass.whitelist.util.Prefs
+import cc.cors.connect.app.util.Prefs
 import cc.cors.connect.api.CorsClient
 import cc.cors.connect.api.CorsException
 import cc.cors.connect.api.LoginOut

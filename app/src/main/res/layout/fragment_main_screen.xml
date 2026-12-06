@@ -197,7 +197,7 @@
 
         <!-- Connected: the traffic graph takes all spare height so the screen
              fills the viewport; gone (and weightless) when disconnected. -->
-        <bypass.whitelist.ui.SparklineView
+        <cc.cors.connect.app.ui.SparklineView
             android:id="@+id/routeSpark"
             android:layout_width="match_parent"
             android:layout_height="0dp"
