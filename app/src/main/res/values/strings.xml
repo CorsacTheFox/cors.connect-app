@@ -206,10 +206,7 @@
     <string name="settings_section_network">Network</string>
     <string name="settings_section_connection">Connection</string>
     <string name="settings_section_app">App</string>
-    <string name="settings_section_advanced">More</string>
     <string name="settings_advanced_title">Advanced settings</string>
-    <string name="settings_row_advanced">Advanced settings</string>
-    <string name="settings_row_advanced_sub">Video, Xray, service and reset</string>
     <string name="settings_row_update">Updates</string>
     <string name="settings_row_update_sub">Current version %1$s · check GitHub for a newer build</string>
     <string name="settings_row_battery">Battery optimization</string>

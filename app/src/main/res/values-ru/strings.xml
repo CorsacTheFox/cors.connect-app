@@ -213,10 +213,7 @@
     <string name="settings_section_network">Сеть</string>
     <string name="settings_section_connection">Подключение</string>
     <string name="settings_section_app">Приложение</string>
-    <string name="settings_section_advanced">Ещё</string>
     <string name="settings_advanced_title">Расширенные настройки</string>
-    <string name="settings_row_advanced">Расширенные настройки</string>
-    <string name="settings_row_advanced_sub">Видео, автозаполнение, Xray, сервис и сброс</string>
     <string name="settings_row_update">Обновления</string>
     <string name="settings_row_update_sub">Текущая версия %1$s · проверить новую сборку на GitHub</string>
     <string name="settings_row_battery">Оптимизация батареи</string>

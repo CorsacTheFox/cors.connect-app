@@ -14,9 +14,8 @@ import cc.cors.connect.app.util.BatteryOptimizer
 import cc.cors.connect.app.util.Prefs
 
 /**
- * Root settings page — only the things a user actually tweaks: connection,
- * appearance and app housekeeping (updates, battery). Everything technical
- * lives behind the "Advanced" row ([AdvancedSettingsScreenFragment]).
+ * The one settings page: connection, appearance, app housekeeping, Xray
+ * servers, behavior toggles and the danger zone.
  */
 class SettingsScreenFragment : Fragment(R.layout.fragment_settings_screen) {
 
@@ -34,7 +33,9 @@ class SettingsScreenFragment : Fragment(R.layout.fragment_settings_screen) {
         root.addView(buildConnectionSection())
         root.addView(buildAppearanceSection())
         root.addView(buildAppSection())
-        root.addView(buildAdvancedSection())
+        root.addView(buildXraySection())
+        root.addView(buildBehaviorSection())
+        root.addView(buildDangerSection())
     }
 
     override fun onResume() {
@@ -140,11 +141,63 @@ class SettingsScreenFragment : Fragment(R.layout.fragment_settings_screen) {
         return section
     }
 
-    private fun buildAdvancedSection(): View {
-        val section = ui.newSection(R.string.settings_section_advanced)
+    private fun buildXraySection(): View {
+        val section = ui.newSection(R.string.settings_section_xray)
         val card = ui.sectionCard(section)
-        ui.addRow(card, R.drawable.ic_setting_advanced, getString(R.string.settings_row_advanced), getString(R.string.settings_row_advanced_sub), null) {
-            (activity as? MainActivityHost)?.pushSubPage(AdvancedSettingsScreenFragment())
+
+        val subscriptionCount = Prefs.xraySubscriptions.size
+        val serverCount = Prefs.xraySavedServers.size
+        val serversSub = resources.getQuantityString(R.plurals.settings_row_xray_servers_sub, serverCount, serverCount, subscriptionCount)
+        ui.addRow(card, R.drawable.ic_setting_tunnel, getString(R.string.settings_row_xray_servers), serversSub, null) {
+            (activity as? MainActivityHost)?.pushSubPage(XraySubscriptionsScreenFragment())
+        }
+        return section
+    }
+
+    private fun buildBehaviorSection(): View {
+        val section = ui.newSection(R.string.settings_section_behavior)
+        val card = ui.sectionCard(section)
+
+        ui.addSwitchRow(card, R.drawable.ic_setting_reconnect, getString(R.string.settings_row_reconnect), getString(R.string.settings_row_reconnect_sub), Prefs.connectOnStart) { checked ->
+            Prefs.connectOnStart = checked
+        }
+        ui.addSwitchRow(card, R.drawable.ic_setting_reconnect, getString(R.string.settings_row_boot), getString(R.string.settings_row_boot_sub), Prefs.connectOnBoot) { checked ->
+            Prefs.connectOnBoot = checked
+        }
+        ui.addSwitchRow(card, R.drawable.ic_setting_tunnel, getString(R.string.settings_row_failover), getString(R.string.settings_row_failover_sub), Prefs.xrayFailover) { checked ->
+            Prefs.xrayFailover = checked
+        }
+        ui.addSwitchRow(card, R.drawable.ic_setting_split, getString(R.string.settings_row_fragment), getString(R.string.settings_row_fragment_sub), Prefs.xrayFragment) { checked ->
+            Prefs.xrayFragment = checked
+        }
+        ui.addSwitchRow(card, R.drawable.ic_setting_debug, getString(R.string.settings_row_debug), getString(R.string.settings_row_debug_sub), Prefs.debug) { checked ->
+            Prefs.debug = checked
+        }
+        return section
+    }
+
+    private fun buildDangerSection(): View {
+        val section = ui.newSection(R.string.settings_section_danger)
+        val card = ui.sectionCard(section)
+        ui.addRow(card, R.drawable.ic_setting_reset, getString(R.string.settings_reset_all), getString(R.string.settings_reset_all_sub), null, danger = true) {
+            ConfirmActionSheet.show(
+                manager = parentFragmentManager,
+                title = getString(R.string.settings_reset_all),
+                subtitle = getString(R.string.settings_reset_all_sub),
+                confirmLabel = getString(R.string.confirm_reset),
+                cancelLabel = getString(R.string.sheet_cancel),
+                destructive = true,
+            ) { host()?.onResetAllSettings() }
+        }
+        ui.addRow(card, R.drawable.ic_setting_trash, getString(R.string.settings_forget_all_xray_servers), getString(R.string.settings_forget_all_xray_servers_sub), null, danger = true) {
+            ConfirmActionSheet.show(
+                manager = parentFragmentManager,
+                title = getString(R.string.settings_forget_all_xray_servers),
+                subtitle = getString(R.string.settings_forget_all_xray_servers_sub),
+                confirmLabel = getString(R.string.confirm_forget),
+                cancelLabel = getString(R.string.sheet_cancel),
+                destructive = true,
+            ) { host()?.onForgetAllXrayServers() }
         }
         return section
     }
