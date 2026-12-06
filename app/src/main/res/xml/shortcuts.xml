@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_power"
+        android:shortcutId="toggle"
+        android:shortcutLongLabel="@string/shortcut_toggle_long"
+        android:shortcutShortLabel="@string/shortcut_toggle_short">
+        <intent
+            android:action="cc.cors.connect.app.AUTO_START"
+            android:targetClass="cc.cors.connect.app.MainActivity"
+            android:targetPackage="cc.cors.connect" />
+    </shortcut>
+</shortcuts>

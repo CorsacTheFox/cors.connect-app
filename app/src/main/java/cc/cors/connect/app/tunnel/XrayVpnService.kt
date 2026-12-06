@@ -85,6 +85,15 @@ class XrayVpnService : VpnService() {
          */
         private const val WATCHDOG_INTERVAL_MS = 120_000L
 
+        /** Traffic counter flush period while connected. */
+        private const val TRAFFIC_SAMPLE_MS = 30_000L
+
+        /** Failed reconnect attempts on one server before moving to a backup server. */
+        private const val FAILOVER_AFTER_ATTEMPTS = 2
+
+        /** Remark marker of the subscription's CDN (whitelist) bypass servers. */
+        private const val FAILOVER_CDN_MARKER = "При ограничениях"
+
         /**
          * Consecutive watchdog failures before an automatic reconnect is
          * attempted. One missed check (radio idle, brief congestion) must not
@@ -413,8 +422,28 @@ class XrayVpnService : VpnService() {
             mainHandler.postDelayed(runnable, RECONNECT_NETWORK_WAIT_MS)
             return
         }
-        reconnectAttempts.incrementAndGet()
+        val attempt = reconnectAttempts.incrementAndGet()
+        if (Prefs.xrayFailover && attempt >= FAILOVER_AFTER_ATTEMPTS) switchToBackupServer()
         start()
+    }
+
+    /**
+     * The current server keeps failing to come back: move to the next saved
+     * server of the same kind (regular ↔ regular, CDN bypass ↔ CDN bypass),
+     * in list order. Every further failed attempt moves one server on.
+     */
+    private fun switchToBackupServer() {
+        val all = Prefs.xraySavedServers
+        val current = Prefs.activeXrayServer ?: return
+        fun isCdn(s: cc.cors.connect.app.xray.XrayServer) = s.remark.contains(FAILOVER_CDN_MARKER, ignoreCase = true)
+        val from = all.indexOfFirst { it.id == current.id }
+        val next = (1 until all.size).asSequence()
+            .map { all[(from + it).mod(all.size)] }
+            .firstOrNull { it.id != current.id && isCdn(it) == isCdn(current) }
+            ?: return
+        Log.w(TAG, "Failover: ${current.remark} -> ${next.remark}")
+        TunnelServiceState.logCallback?.invoke("Server not responding — switching to ${next.remark}")
+        Prefs.xrayActiveServerId = next.id
     }
 
     private fun cancelReconnect() {
@@ -697,9 +726,19 @@ class XrayVpnService : VpnService() {
      * torn down for the wrong reason; the moment connectivity returns, the
      * callback clears the flag and normal checking resumes.
      */
+    /** Flushes the per-day / per-month traffic counter while the tunnel is up. */
+    private val trafficTick = object : Runnable {
+        override fun run() {
+            cc.cors.connect.app.util.TrafficCounter.sample()
+            mainHandler.postDelayed(this, TRAFFIC_SAMPLE_MS)
+        }
+    }
+
     private fun startWatchdog() {
         stopWatchdog()
         healthFailures.set(0)
+        cc.cors.connect.app.util.TrafficCounter.begin()
+        mainHandler.postDelayed(trafficTick, TRAFFIC_SAMPLE_MS)
         watchdogThread = thread(name = "xray-watchdog") {
             while (isRunning && !stopInProgress) {
                 // stopWatchdog() interrupts this sleep on disconnect — that
@@ -735,6 +774,8 @@ class XrayVpnService : VpnService() {
     private fun stopWatchdog() {
         watchdogThread?.interrupt()
         watchdogThread = null
+        mainHandler.removeCallbacks(trafficTick)
+        cc.cors.connect.app.util.TrafficCounter.end()
     }
 
     /**

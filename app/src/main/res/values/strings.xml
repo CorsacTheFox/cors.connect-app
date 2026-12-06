@@ -400,4 +400,22 @@
     <string name="help_whitelists_intro">Subscription servers marked “При ограничениях (CDN)” work when the mobile carrier has turned whitelists on. Slower than a regular connection.</string>
     <string name="help_regular">A normal VPN connection: the fastest option. May not work when the mobile operator enables whitelists.</string>
     <string name="tile_continue_in_app">Open the app to continue connecting</string>
+    <string name="main_split_info">Split tunneling: %1$s · %2$s</string>
+    <string name="main_split_routes_auto">routes auto</string>
+    <string name="main_split_routes_off">routes off</string>
+    <string name="settings_row_killswitch">Kill switch</string>
+    <string name="settings_row_killswitch_sub">Block internet when the VPN is down</string>
+    <string name="killswitch_explain">Android does this itself. In the screen that opens, tap the gear next to Cors.Connect and turn on "Always-on VPN" and "Block connections without VPN". Then no traffic leaves the phone outside the tunnel, even while it reconnects.</string>
+    <string name="killswitch_open">Open VPN settings</string>
+    <string name="settings_row_traffic">Traffic through the VPN</string>
+    <string name="settings_row_traffic_sub">Today %1$s · this month %2$s</string>
+    <string name="settings_row_boot">Connect on phone start</string>
+    <string name="settings_row_boot_sub">Bring the VPN up after the phone boots</string>
+    <string name="settings_row_failover">Switch to a backup server</string>
+    <string name="settings_row_failover_sub">If the server stops responding, try the next one</string>
+    <string name="settings_row_fragment">TLS fragmentation</string>
+    <string name="settings_row_fragment_sub">Helps against carrier DPI on TLS servers; reconnect to apply</string>
+    <string name="widget_description">Connect or disconnect in one tap</string>
+    <string name="shortcut_toggle_short">VPN on/off</string>
+    <string name="shortcut_toggle_long">Connect / disconnect VPN</string>
 </resources>

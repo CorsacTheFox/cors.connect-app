@@ -86,6 +86,7 @@ class MainFragmentView(private val root: View) {
     private val quickChipSplit: View = root.findViewById(R.id.quickChipSplit)
     private val quickChipDns: View = root.findViewById(R.id.quickChipDns)
     private val quickChipBot: View = root.findViewById(R.id.quickChipBot)
+    private val splitInfoRow: TextView = root.findViewById(R.id.splitInfoRow)
     private val emptyCta: View = root.findViewById(R.id.emptyCta)
     private val serverActionsRow: View = root.findViewById(R.id.serverActionsRow)
     private val pingRow: LinearLayout = root.findViewById(R.id.pingRow)
@@ -204,6 +205,9 @@ class MainFragmentView(private val root: View) {
         // The tunnel-mode chip belonged to the removed call-based methods.
         quickChipTunnel.visibility = View.GONE
         quickChipSplit.setOnClickListener { onQuickSplitClicked?.invoke() }
+        quickChipSplit.visibility = View.GONE
+        splitInfoRow.setOnClickListener { onQuickSplitClicked?.invoke() }
+        updateSplitInfo()
         quickChipDns.setOnClickListener { onQuickDnsClicked?.invoke() }
         quickChipBot.setOnClickListener { onQuickBotClicked?.invoke() }
         authHintBotLink.setOnClickListener { onAuthHintBotClicked?.invoke() }
@@ -247,6 +251,25 @@ class MainFragmentView(private val root: View) {
         speedCache.keys.retainAll(liveIds)
         renderList()
         updateHeaderSub()
+        updateSplitInfo()
+    }
+
+    /**
+     * Split-tunneling summary right above the connect button: mode, number of
+     * selected apps and whether the subscription's route table is applied.
+     * Tapping it opens the split-tunneling screen.
+     */
+    fun updateSplitInfo() {
+        val ctx = root.context
+        val mode = Prefs.splitTunnelingMode
+        val modeText = if (mode == cc.cors.connect.app.tunnel.SplitTunnelingMode.NONE) {
+            ctx.getString(mode.labelRes)
+        } else {
+            val n = Prefs.splitTunnelingPackages.size
+            ctx.resources.getQuantityString(R.plurals.split_tunneling_summary_count, n, ctx.getString(mode.labelRes), n)
+        }
+        val routes = ctx.getString(if (Prefs.xrayRoutingAuto) R.string.main_split_routes_auto else R.string.main_split_routes_off)
+        splitInfoRow.text = ctx.getString(R.string.main_split_info, modeText, routes)
     }
 
     fun bindHero(connected: Boolean, status: VpnStatus?) {
@@ -256,7 +279,8 @@ class MainFragmentView(private val root: View) {
         val connecting = status == VpnStatus.CONNECTING || status == VpnStatus.STARTING ||
             status == VpnStatus.STOPPING || status == VpnStatus.CALL_CONNECTED ||
             status == VpnStatus.DATACHANNEL_OPEN
-        setTopFills(connected)
+        // The traffic graph is gone: the list always takes the spare height.
+        setTopFills(false)
         heroConnected = connected
         if (connected) {
             connectBarLabel.text = context.getString(R.string.hero_disconnect)
@@ -266,7 +290,7 @@ class MainFragmentView(private val root: View) {
             headerSub.text = context.getString(R.string.main_sub_live)
             routeExchangeRow.visibility = View.VISIBLE
             routeStatsRow.visibility = View.VISIBLE
-            routeSpark.visibility = View.VISIBLE
+            routeSpark.visibility = View.GONE
             routePing.text = activePingText()
             statusDetail.visibility = View.GONE
             // The connected card shows the server — no duplicate list row.
@@ -278,7 +302,9 @@ class MainFragmentView(private val root: View) {
             serverActionsRow.visibility = View.GONE
             pingRow.visibility = View.VISIBLE
             updateAuthHint()
-            collapsedToActive = true
+            // Connected: the full list stays below the card, so another
+            // server can be picked (tap = reconnect to it).
+            collapsedToActive = false
             renderList()
         } else if (connecting) {
             showConnectedCard = false
@@ -512,11 +538,12 @@ class MainFragmentView(private val root: View) {
         emptyCta.visibility = View.GONE
         callsList.visibility = View.VISIBLE
         val inflater = LayoutInflater.from(root.context)
-        callsList.visibility = if (showConnectedCard) View.GONE else View.VISIBLE
-        val sectioned = !showConnectedCard && !collapsedToActive
+        callsList.visibility = View.VISIBLE
+        val sectioned = !collapsedToActive
         val restrictedBefore = visibleEntries.indexOfFirst { it is ConnectTarget.Xray && isRestrictedBypass(it.server) }
         visibleEntries.forEachIndexed { index, target ->
-            val inCard = showConnectedCard
+            val inCard = showConnectedCard && target is ConnectTarget.Xray &&
+                target.server.id == Prefs.xrayActiveServerId
             if (sectioned && index == autoBefore) {
                 callsList.addView(buildSectionHeader(R.string.section_regular, first = index == 0) { showRegularHelp() })
                 callsList.addView(buildAutoBestRow(inflater))
@@ -544,7 +571,19 @@ class MainFragmentView(private val root: View) {
             }
             callsList.addView(row)
         }
-        if (!showConnectedCard && !collapsedToActive) {
+        if (showConnectedCard && connectedServerSlot.childCount == 0) {
+            // The connected server is in the "unavailable" group (its last
+            // ping failed) — still show it in the card.
+            currentServers.firstOrNull { it.id == Prefs.xrayActiveServerId }?.let { server ->
+                val row = inflater.inflate(R.layout.item_call_row, connectedServerSlot, false)
+                row.clipToOutline = true
+                bindServerRow(row, server, isActive = true)
+                row.background = null
+                row.setPadding(0, row.paddingTop, 0, row.paddingBottom)
+                connectedServerSlot.addView(row)
+            }
+        }
+        if (!collapsedToActive) {
             if (autoBefore < 0 && unavailable.isNotEmpty()) {
                 callsList.addView(buildSectionHeader(R.string.section_regular, first = visibleEntries.isEmpty()) { showRegularHelp() })
                 callsList.addView(buildAutoBestRow(inflater))

@@ -46,6 +46,7 @@ object TunnelServiceState {
     }
 
     fun requestTileRefresh(context: Context) {
+        runCatching { VpnWidgetProvider.refresh(context) }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
         TileService.requestListeningState(context, ComponentName(context, VpnTileService::class.java))
     }

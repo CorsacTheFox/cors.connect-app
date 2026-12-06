@@ -655,6 +655,23 @@
         android:paddingTop="8dp"
         android:paddingBottom="10dp">
 
+            <!-- Split tunneling summary (mode · apps · route table); opens the screen -->
+            <TextView
+                android:id="@+id/splitInfoRow"
+                style="@style/QuickChip"
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_marginBottom="8dp"
+                android:drawableStart="@drawable/ic_setting_split"
+                android:drawablePadding="8dp"
+                android:drawableTint="@color/accent_emerald"
+                android:ellipsize="end"
+                android:gravity="center_vertical|start"
+                android:maxLines="1"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                tools:text="Раздельное туннелирование: Обход · 12 · маршруты авто" />
+
             <!-- Quick chips -->
             <LinearLayout
                 android:id="@+id/quickChips"

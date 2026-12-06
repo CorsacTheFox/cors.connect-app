@@ -407,4 +407,22 @@
     <string name="help_whitelists_intro">Серверы подписки с пометкой «При ограничениях (CDN)» работают, когда у мобильного оператора включены белые списки. Медленнее обычного подключения.</string>
     <string name="help_regular">Обычный VPN — самый быстрый вариант. Может не работать, когда оператор включил белые списки.</string>
     <string name="tile_continue_in_app">Откройте приложение, чтобы продолжить подключение</string>
+    <string name="main_split_info">Раздельное туннелирование: %1$s · %2$s</string>
+    <string name="main_split_routes_auto">маршруты авто</string>
+    <string name="main_split_routes_off">маршруты выкл</string>
+    <string name="settings_row_killswitch">Kill switch</string>
+    <string name="settings_row_killswitch_sub">Блокировать интернет, когда VPN не работает</string>
+    <string name="killswitch_explain">Это делает сам Android. В открывшемся экране нажмите шестерёнку рядом с Cors.Connect и включите «Постоянная VPN» и «Блокировать подключения без VPN». Тогда трафик не уйдёт мимо туннеля, даже пока VPN переподключается.</string>
+    <string name="killswitch_open">Открыть настройки VPN</string>
+    <string name="settings_row_traffic">Трафик через VPN</string>
+    <string name="settings_row_traffic_sub">Сегодня %1$s · за месяц %2$s</string>
+    <string name="settings_row_boot">Подключаться при включении телефона</string>
+    <string name="settings_row_boot_sub">Поднимать VPN после перезагрузки</string>
+    <string name="settings_row_failover">Переключаться на резервный сервер</string>
+    <string name="settings_row_failover_sub">Если сервер перестал отвечать, пробовать следующий</string>
+    <string name="settings_row_fragment">Фрагментация TLS</string>
+    <string name="settings_row_fragment_sub">Помогает против DPI оператора на TLS-серверах; применяется при переподключении</string>
+    <string name="widget_description">Подключение и отключение в одно касание</string>
+    <string name="shortcut_toggle_short">VPN вкл/выкл</string>
+    <string name="shortcut_toggle_long">Подключить / отключить VPN</string>
 </resources>

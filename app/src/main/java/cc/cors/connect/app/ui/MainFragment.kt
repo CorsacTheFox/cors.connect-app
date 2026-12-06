@@ -158,6 +158,7 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
             (activity as? MainActivityHost)?.openServersTab()
         }
         container.onEntrySelected = { target ->
+            val before = Prefs.xrayActiveServerId
             when (target) {
                 is ConnectTarget.Xray -> {
                     Prefs.xrayAutoBest = false
@@ -166,12 +167,15 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
                 }
             }
             container.refresh()
+            reconnectIfSwitched(before)
         }
         container.onAutoBestClicked = {
+            val before = Prefs.xrayActiveServerId
             Prefs.xrayAutoBest = true
             Prefs.connectionMode = ConnectionMode.XRAY
             container.applyAutoBest()
             container.refresh()
+            reconnectIfSwitched(before)
         }
         container.onEntryLongPressed = { target ->
             when (target) {
@@ -511,7 +515,15 @@ class MainFragment : Fragment(R.layout.fragment_main_screen), XrayServersListene
         return if (unit == 0) "${bytes.toInt()} ${units[unit]}" else String.format("%.1f %s", value, units[unit])
     }
 
-    private fun host(): Host? = activity as? Host
+    /** Picking another server while connected switches the tunnel to it. */
+    private fun reconnectIfSwitched(previousId: String) {
+        if (!isHostConnected() && !isHostConnecting()) return
+        val server = Prefs.activeXrayServer ?: return
+        if (server.id == previousId) return
+        host()?.onConnectPressed(ConnectTarget.Xray(server))
+    }
+
+        private fun host(): Host? = activity as? Host
 
     private fun isHostConnected(): Boolean = host()?.isTunnelActive() ?: false
 

@@ -71,8 +71,6 @@ object PrefsKeys {
     const val TUNNEL_MODE = "tunnel_mode"
     const val SPLIT_TUNNELING_MODE = "split_tunneling_mode"
     const val SPLIT_TUNNELING_PACKAGES = "split_tunneling_packages"
-    const val AUTOFILL_ENABLED = "autofill_enabled"
-    const val AUTOFILL_NAME = "autofill_name"
     const val HEADLESS = "headless"
     const val SOCKS_HOST = "socks_host"
     const val SOCKS_PORT = "socks_port"

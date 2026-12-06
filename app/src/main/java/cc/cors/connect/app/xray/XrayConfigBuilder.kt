@@ -105,6 +105,7 @@ object XrayConfigBuilder {
             }
         }
         root.put("dns", dns)
+        val fragment = Prefs.xrayFragment && applyFragmentDialer(outbound)
         root.put(
             "inbounds",
             JSONArray().apply {
@@ -118,12 +119,42 @@ object XrayConfigBuilder {
                 put(outbound)
                 put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
                 put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
+                if (fragment) put(buildFragmentOutbound())
                 if (routeDnsThroughProxy) put(JSONObject().put("tag", "dns-out").put("protocol", "dns"))
             },
         )
         root.put("routing", buildRouting(routeDnsThroughProxy, routing, geoAvailable, domesticDns))
         return root.toString()
     }
+
+    /**
+     * Anti-DPI: the proxy outbound dials through a `freedom` outbound that
+     * splits the TLS ClientHello into small pieces, so middleboxes matching
+     * the SNI in one packet miss it. Only for plain TLS transports (REALITY
+     * and QUIC-based ones are left alone). Returns true when applied.
+     */
+    private fun applyFragmentDialer(outbound: JSONObject): Boolean {
+        val stream = outbound.optJSONObject("streamSettings") ?: return false
+        if (stream.optString("security") != "tls") return false
+        if (stream.optString("network") in setOf("hysteria", "quic", "kcp")) return false
+        val sockopt = stream.optJSONObject("sockopt") ?: JSONObject().also { stream.put("sockopt", it) }
+        sockopt.put("dialerProxy", "fragment")
+        return true
+    }
+
+    private fun buildFragmentOutbound(): JSONObject = JSONObject()
+        .put("tag", "fragment")
+        .put("protocol", "freedom")
+        .put(
+            "settings",
+            JSONObject().put(
+                "fragment",
+                JSONObject()
+                    .put("packets", "tlshello")
+                    .put("length", "100-200")
+                    .put("interval", "10-20"),
+            ),
+        )
 
     /**
      * Xray-core's native TUN inbound. `port` is required by the config schema

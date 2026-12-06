@@ -65,6 +65,31 @@ class SettingsScreenFragment : Fragment(R.layout.fragment_settings_screen) {
             DnsActionSheet.show(parentFragmentManager) { rebuild() }
         }
 
+        // Kill switch = Android's own "Always-on VPN" + "Block connections
+        // without VPN"; an app can't flip those itself, so explain and open them.
+        ui.addRow(card, R.drawable.ic_setting_tunnel, getString(R.string.settings_row_killswitch), getString(R.string.settings_row_killswitch_sub), null) {
+            ConfirmActionSheet.show(
+                manager = parentFragmentManager,
+                title = getString(R.string.settings_row_killswitch),
+                subtitle = getString(R.string.killswitch_explain),
+                confirmLabel = getString(R.string.killswitch_open),
+                cancelLabel = getString(R.string.sheet_cancel),
+            ) {
+                try {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+                } catch (_: Exception) {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))
+                }
+            }
+        }
+
+        val trafficSub = getString(
+            R.string.settings_row_traffic_sub,
+            cc.cors.connect.app.util.TrafficCounter.format(cc.cors.connect.app.util.TrafficCounter.today()),
+            cc.cors.connect.app.util.TrafficCounter.format(cc.cors.connect.app.util.TrafficCounter.thisMonth()),
+        )
+        ui.addRow(card, R.drawable.ic_setting_update, getString(R.string.settings_row_traffic), trafficSub, null) { rebuild() }
+
         return section
     }
 

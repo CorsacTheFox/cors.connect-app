@@ -55,6 +55,15 @@ class AdvancedSettingsScreenFragment : Fragment(R.layout.fragment_advanced_setti
         ui.addSwitchRow(card, R.drawable.ic_setting_reconnect, getString(R.string.settings_row_reconnect), getString(R.string.settings_row_reconnect_sub), Prefs.connectOnStart) { checked ->
             Prefs.connectOnStart = checked
         }
+        ui.addSwitchRow(card, R.drawable.ic_setting_reconnect, getString(R.string.settings_row_boot), getString(R.string.settings_row_boot_sub), Prefs.connectOnBoot) { checked ->
+            Prefs.connectOnBoot = checked
+        }
+        ui.addSwitchRow(card, R.drawable.ic_setting_tunnel, getString(R.string.settings_row_failover), getString(R.string.settings_row_failover_sub), Prefs.xrayFailover) { checked ->
+            Prefs.xrayFailover = checked
+        }
+        ui.addSwitchRow(card, R.drawable.ic_setting_split, getString(R.string.settings_row_fragment), getString(R.string.settings_row_fragment_sub), Prefs.xrayFragment) { checked ->
+            Prefs.xrayFragment = checked
+        }
         ui.addSwitchRow(card, R.drawable.ic_setting_debug, getString(R.string.settings_row_debug), getString(R.string.settings_row_debug_sub), Prefs.debug) { checked ->
             Prefs.debug = checked
         }

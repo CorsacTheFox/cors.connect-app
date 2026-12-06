@@ -114,6 +114,21 @@ object Prefs {
         get() = prefs.getBoolean(PrefsKeys.CONNECT_ON_START, false)
         set(value) = prefs.edit { putBoolean(PrefsKeys.CONNECT_ON_START, value) }
 
+    /** Bring the tunnel up after the phone boots (needs the VPN consent given once). */
+    var connectOnBoot: Boolean
+        get() = prefs.getBoolean("connect_on_boot", false)
+        set(value) = prefs.edit { putBoolean("connect_on_boot", value) }
+
+    /** Split the TLS ClientHello into small fragments (anti-DPI), TLS servers only. */
+    var xrayFragment: Boolean
+        get() = prefs.getBoolean("xray_fragment", false)
+        set(value) = prefs.edit { putBoolean("xray_fragment", value) }
+
+    /** After repeated failed reconnects, move on to the next server of the same kind. */
+    var xrayFailover: Boolean
+        get() = prefs.getBoolean("xray_failover", true)
+        set(value) = prefs.edit { putBoolean("xray_failover", value) }
+
     var onboardingDone: Boolean
         get() = prefs.getBoolean(PrefsKeys.ONBOARDING_DONE, false)
         set(value) = prefs.edit { putBoolean(PrefsKeys.ONBOARDING_DONE, value) }

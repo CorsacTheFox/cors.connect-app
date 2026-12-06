@@ -6,8 +6,8 @@ plugins {
 }
 
 val versionMajor = 0
-val versionMinor = 9
-val versionPatch = 3
+val versionMinor = 10
+val versionPatch = 0
 val versionBuild = System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0
 
 // Legacy builds (the "0.3" release) already shipped versionCode 1_000_000
@@ -60,6 +60,8 @@ android {
         targetSdk = 36
         versionCode = computedVersionCode
         versionName = "$versionMajor.$versionMinor.$versionPatch"
+        // Phones only: the Xray AAR also ships x86/x86_64 libs (emulators), ~70 MB extra.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
