@@ -195,19 +195,9 @@
             </ScrollView>
         </LinearLayout>
 
-        <!-- Connected: the traffic graph takes all spare height so the screen
-             fills the viewport; gone (and weightless) when disconnected. -->
-        <cc.cors.connect.app.ui.SparklineView
-            android:id="@+id/routeSpark"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:minHeight="36dp"
-            android:layout_marginTop="8dp"
-            android:visibility="gone" />
-
-        <!-- Connected: one card in the active-server style — the server row on
-             top, session stats and the device → exit route below. -->
+        <!-- Connected: compact panel — server row, live speed + 60 s graph,
+             one summary row (ping · session traffic · days left) and the
+             device → exit route line with protocol. -->
         <LinearLayout
             android:id="@+id/connectedCard"
             android:layout_width="match_parent"
@@ -217,7 +207,7 @@
             android:orientation="vertical"
             android:paddingHorizontal="12dp"
             android:paddingTop="2dp"
-            android:paddingBottom="12dp"
+            android:paddingBottom="10dp"
             android:visibility="gone">
 
             <FrameLayout
@@ -225,182 +215,176 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginBottom="10dp"
-                android:background="@color/hair" />
-
-            <!-- device -> exit exchange -->
+            <!-- device -> exit, protocol (one mono line) -->
             <LinearLayout
                 android:id="@+id/routeExchangeRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:baselineAligned="false"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:visibility="gone">
-
-                <!-- Same 3-column grid as the stats below: device | → | exit -->
-                <LinearLayout
+                <TextView
+                    android:id="@+id/routeDeviceValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/jetbrains_mono"
+                    android:maxLines="1"
+                    android:textColor="@color/ink_2"
+                    android:textSize="10.5sp"
+                    tools:text="LTE" />
+                <!-- Exit address is not shown (CDN hosts are meaningless to users). -->
+                <TextView
+                    android:id="@+id/routeExitValue"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        style="@style/StatLabel"
-                        android:text="@string/main_route_device" />
-
-                    <TextView
-                        android:id="@+id/routeDeviceValue"
-                        style="@style/ConnStatValue"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        tools:text="LTE" />
-                </LinearLayout>
-
-                <!-- Middle column: arrow device → exit -->
-                <FrameLayout
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_chevron_right"
-                        app:tint="@color/accent_emerald" />
-                </FrameLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
+                    android:visibility="invisible"
+                    android:ellipsize="middle"
+                    android:fontFamily="@font/jetbrains_mono"
+                    android:maxLines="1"
+                    android:textColor="@color/ink_2"
+                    android:textSize="10.5sp"
+                    tools:text="185.42.7.19" />
+                <TextView
+                    android:id="@+id/routeProto"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        style="@style/StatLabel"
-                        android:text="@string/main_route_exit" />
-
-                    <TextView
-                        android:id="@+id/routeExitValue"
-                        style="@style/ConnStatValue"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        tools:text="185.42.7.19" />
-                </LinearLayout>
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="@font/jetbrains_mono"
+                    android:maxLines="1"
+                    android:textAllCaps="true"
+                    android:textColor="@color/ink_3"
+                    android:textSize="9.5sp"
+                    tools:text="VLESS · TCP · REALITY" />
             </LinearLayout>
 
-            <!-- Session metrics, compact — all above the connect button (screen 1b) -->
             <LinearLayout
                 android:id="@+id/routeStatsRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
                 android:orientation="vertical"
                 android:visibility="gone">
 
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="10dp"
+                    android:background="@color/hair" />
+
+                <!-- Live speed: download big, upload secondary -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:baselineAligned="false"
+                    android:baselineAligned="true"
                     android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
+                    <TextView
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView style="@style/StatLabel" android:text="@string/stat_uptime" />
-
-                        <TextView
-                            android:id="@+id/routeUptime"
-                            style="@style/ConnStatValue"
-                            tools:text="00:14:08" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="↓"
+                        android:textColor="@color/accent_emerald"
+                        android:textSize="18sp" />
+                    <TextView
+                        android:id="@+id/routeRx"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView style="@style/StatLabel" android:text="@string/stat_ping" />
-
-                        <TextView
-                            android:id="@+id/routePing"
-                            style="@style/ConnStatValue"
-                            tools:text="38 мс" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/routeLeftCell"
+                        android:fontFamily="@font/jetbrains_mono"
+                        android:textColor="@color/ink"
+                        android:textFontWeight="600"
+                        android:textSize="22sp"
+                        tools:text="34.2 Mbps" />
+                    <Space
                         android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+                    <TextView
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView style="@style/StatLabel" android:text="@string/stat_days_left" />
-
-                        <TextView
-                            android:id="@+id/routeLeft"
-                            style="@style/ConnStatValue"
-                            tools:text="14" />
-                    </LinearLayout>
+                        android:layout_marginEnd="4dp"
+                        android:text="↑"
+                        android:textColor="@color/ink_3"
+                        android:textSize="14sp" />
+                    <TextView
+                        android:id="@+id/routeTx"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/jetbrains_mono"
+                        android:textColor="@color/ink_2"
+                        android:textSize="15sp"
+                        tools:text="1.8 Mbps" />
                 </LinearLayout>
 
+                <cc.cors.connect.app.ui.SparklineView
+                    android:id="@+id/routeSpark"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="6dp" />
+
+                <!-- Summary row -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:baselineAligned="false"
                     android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView style="@style/StatLabel" android:textSize="9sp" android:text="@string/stat_ping" />
+                    <TextView
+                        android:id="@+id/routePing"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView style="@style/StatLabel" android:text="@string/stat_rx" />
-
-                        <TextView
-                            android:id="@+id/routeRx"
-                            style="@style/ConnStatValue"
-                            tools:text="4.2 МБ/с" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView style="@style/StatLabel" android:text="@string/stat_tx" />
-
-                        <TextView
-                            android:id="@+id/routeTx"
-                            style="@style/ConnStatValue"
-                            tools:text="0.8 МБ/с" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/routeUsedCell"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView style="@style/StatLabel" android:text="@string/stat_traffic" />
-
-                        <TextView
-                            android:id="@+id/routeUsed"
-                            style="@style/ConnStatValue"
-                            tools:text="12.4 GB" />
-                    </LinearLayout>
+                        android:layout_marginTop="1dp"
+                        android:fontFamily="@font/jetbrains_mono"
+                        android:maxLines="1"
+                        android:textColor="@color/ink"
+                        android:textSize="12.5sp" />
                 </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/routeUsedCell"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView style="@style/StatLabel" android:textSize="9sp" android:text="@string/stat_traffic" />
+                    <TextView
+                        android:id="@+id/routeUsed"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:fontFamily="@font/jetbrains_mono"
+                        android:maxLines="1"
+                        android:textColor="@color/ink"
+                        android:textSize="12.5sp" />
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/routeLeftCell"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView style="@style/StatLabel" android:textSize="9sp" android:text="@string/stat_days_left" />
+                    <TextView
+                        android:id="@+id/routeLeft"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:fontFamily="@font/jetbrains_mono"
+                        android:maxLines="1"
+                        android:textColor="@color/ink"
+                        android:textSize="12.5sp" />
+                </LinearLayout>
+                </LinearLayout>
+
+                <!-- Uptime lives in the status line above; kept for bindings. -->
+                <TextView
+                    android:id="@+id/routeUptime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Service reachability check, inside the connected card -->
@@ -408,14 +392,14 @@
                 android:id="@+id/pingRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
                 android:orientation="vertical"
                 android:visibility="gone">
 
                 <LinearLayout
                     android:id="@+id/pingButton"
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="32dp"
                     android:background="@drawable/bg_ping_button"
                     android:clickable="true"
                     android:focusable="true"
@@ -675,6 +659,7 @@
             <!-- Quick chips -->
             <LinearLayout
                 android:id="@+id/quickChips"
+                android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"

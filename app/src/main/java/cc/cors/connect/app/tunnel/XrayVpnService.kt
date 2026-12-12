@@ -683,9 +683,24 @@ class XrayVpnService : VpnService() {
         e.message ?: e.javaClass.simpleName
     }
 
+    /**
+     * CDN (whitelist) bypass servers: the HTTP probe through Yandex CDN + XHTTP
+     * often fails or times out while the tunnel itself works (Telegram etc.
+     * keep going), so on those servers a failed check is only logged — it
+     * must never disconnect or restart the tunnel. Other clients (Happ) don't
+     * probe at all.
+     */
+    private fun isCdnActive(): Boolean =
+        Prefs.activeXrayServer?.remark?.contains(FAILOVER_CDN_MARKER, ignoreCase = true) == true
+
     private fun failHealthCheck(reason: String) {
         if (!isRunning || stopInProgress) return
         Log.e(TAG, "Tunnel health check failed: $reason")
+        if (isCdnActive()) {
+            TunnelServiceState.logCallback?.invoke("Xray tunnel check failed: $reason — CDN server, keeping the connection")
+            onRecovered()
+            return
+        }
         if (autoRecovering) {
             // This is the health check of a reconnect attempt that came up over
             // a still-bad network. Don't surface a terminal failure — tear the
@@ -762,7 +777,10 @@ class XrayVpnService : VpnService() {
                 } else {
                     val failures = healthFailures.incrementAndGet()
                     Log.w(TAG, "Watchdog check failed ($failures/$WATCHDOG_FAILURES_TO_RESTART)")
-                    if (failures >= WATCHDOG_FAILURES_TO_RESTART) {
+                    if (isCdnActive()) {
+                        // CDN probe is unreliable — never restart on it (see isCdnActive).
+                        healthFailures.set(0)
+                    } else if (failures >= WATCHDOG_FAILURES_TO_RESTART) {
                         requestRestart("no traffic for ${failures} checks")
                         return@thread
                     }
@@ -900,7 +918,9 @@ class XrayVpnService : VpnService() {
                 attempts++
             }
             if (!isRunning || stopInProgress) return@thread
-            if (!ok) {
+            if (!ok && isCdnActive()) {
+                TunnelServiceState.logCallback?.invoke("Network changed — CDN probe failed, keeping the connection")
+            } else if (!ok) {
                 requestRestart("network changed, tunnel passes no traffic")
             } else {
                 onRecovered()

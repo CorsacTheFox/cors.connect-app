@@ -63,6 +63,7 @@ class MainFragmentView(private val root: View) {
     private val routeExitValue: TextView = root.findViewById(R.id.routeExitValue)
     private val routeStatsRow: View = root.findViewById(R.id.routeStatsRow)
     private val routeUptime: TextView = root.findViewById(R.id.routeUptime)
+    private val routeProto: TextView = root.findViewById(R.id.routeProto)
     private val routePing: TextView = root.findViewById(R.id.routePing)
     /** Node load per server address (see [refreshNodeLoad]) and the row views showing it. */
     private val nodeLoads = mutableMapOf<String, NodeLoadClient.NodeLoad>()
@@ -290,8 +291,9 @@ class MainFragmentView(private val root: View) {
             headerSub.text = context.getString(R.string.main_sub_live)
             routeExchangeRow.visibility = View.VISIBLE
             routeStatsRow.visibility = View.VISIBLE
-            routeSpark.visibility = View.GONE
-            routePing.text = activePingText()
+            routeSpark.visibility = View.VISIBLE
+            routeCity.visibility = View.GONE
+            refreshRoutePing()
             statusDetail.visibility = View.GONE
             // The connected card shows the server — no duplicate list row.
             routeSectionHeader.visibility = View.GONE
@@ -320,6 +322,7 @@ class MainFragmentView(private val root: View) {
             routeStatsRow.visibility = View.GONE
             routeSpark.visibility = View.GONE
             routeSpark.reset()
+            routeCity.visibility = View.VISIBLE
             statusDetail.visibility = View.VISIBLE
             routeSectionHeader.visibility = View.VISIBLE
             serverActionsRow.visibility = View.GONE
@@ -339,6 +342,7 @@ class MainFragmentView(private val root: View) {
             routeStatsRow.visibility = View.GONE
             routeSpark.visibility = View.GONE
             routeSpark.reset()
+            routeCity.visibility = View.VISIBLE
             // Ping / refresh take the place of the "pick a connection" hint
             // and the section header.
             statusDetail.text = disconnectedDetailText()
@@ -361,8 +365,12 @@ class MainFragmentView(private val root: View) {
         val server = Prefs.activeXrayServer
         if (server != null) {
             routeCity.text = styledName(server.remark)
-            routeExitValue.text = server.address
+            // IDN hosts come as punycode (media.xn--…) — show them readable.
+            routeExitValue.text = runCatching { java.net.IDN.toUnicode(server.address) }.getOrDefault(server.address)
+            routeProto.text = listOf(server.protocol.name, server.network.name, server.security.name)
+                .filter { it != "NONE" }.joinToString(" · ")
         } else {
+            routeProto.text = ""
             routeCity.text = context.getString(R.string.status_headline_disconnected)
             routeExitValue.text = "—"
         }
@@ -430,7 +438,7 @@ class MainFragmentView(private val root: View) {
 
     fun setStats(uptimeText: String, mode: String) {
         routeUptime.text = uptimeText
-        routePing.text = activePingText()
+        refreshRoutePing()
         routeStatusLine.text = root.context.getString(R.string.route_status_connected, uptimeText)
     }
 
@@ -456,8 +464,8 @@ class MainFragmentView(private val root: View) {
      * header yet) hide the affected cell.
      */
     fun bindSubscriptionStats(trafficText: String?, daysLeftText: String?, trafficFraction: Float? = null) {
-        routeUsedCell.visibility = if (trafficText != null) View.VISIBLE else View.INVISIBLE
-        routeLeftCell.visibility = if (daysLeftText != null) View.VISIBLE else View.INVISIBLE
+        routeUsedCell.visibility = if (trafficText != null) View.VISIBLE else View.GONE
+        routeLeftCell.visibility = if (daysLeftText != null) View.VISIBLE else View.GONE
         trafficText?.let { routeUsed.text = it }
         daysLeftText?.let { routeLeft.text = it }
     }
@@ -895,6 +903,14 @@ class MainFragmentView(private val root: View) {
     /** Keeps the connected-view route ping cell in sync with [pingCache]. */
     private fun refreshRoutePing() {
         routePing.text = activePingText()
+        val rtt = pingCache[Prefs.xrayActiveServerId]
+        routePing.setTextColor(root.context.getColor(when {
+            rtt == null -> R.color.ink_3
+            rtt < 0 -> R.color.error_red
+            rtt < 150 -> R.color.ok_green
+            rtt < 400 -> R.color.warn_amber
+            else -> R.color.error_red
+        }))
     }
 
     /**
