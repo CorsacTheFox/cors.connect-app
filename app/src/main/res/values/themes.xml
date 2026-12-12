@@ -1,17 +1,17 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Base.Theme.WhitelistBypass" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Base.Theme.WhitelistBypass" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/accent_emerald</item>
-        <item name="colorOnPrimary">@color/panel_bg</item>
+        <item name="colorOnPrimary">@color/on_accent</item>
         <item name="colorPrimaryContainer">@color/accent_emerald_soft</item>
-        <item name="colorOnPrimaryContainer">@color/accent_emerald</item>
+        <item name="colorOnPrimaryContainer">@color/ink</item>
         <item name="colorSecondary">@color/accent_emerald</item>
-        <item name="colorOnSecondary">@color/panel_bg</item>
+        <item name="colorOnSecondary">@color/on_accent</item>
         <item name="colorSecondaryContainer">@color/accent_emerald_soft</item>
-        <item name="colorOnSecondaryContainer">@color/accent_emerald</item>
+        <item name="colorOnSecondaryContainer">@color/ink</item>
         <item name="colorTertiary">@color/accent_emerald</item>
-        <item name="colorOnTertiary">@color/panel_bg</item>
+        <item name="colorOnTertiary">@color/on_accent</item>
         <item name="colorTertiaryContainer">@color/accent_emerald_soft</item>
-        <item name="colorOnTertiaryContainer">@color/accent_emerald</item>
+        <item name="colorOnTertiaryContainer">@color/ink</item>
         <item name="android:colorBackground">@color/surface_bg</item>
         <item name="colorSurface">@color/panel_bg</item>
         <item name="colorSurfaceVariant">@color/panel_2</item>
@@ -23,8 +23,34 @@
         <item name="colorError">@color/error_red</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.WhitelistBypass.BottomSheetDialog</item>
         <!-- Nocturne redesign: Inter everywhere except the explicit mono labels. -->
-        <item name="android:fontFamily">@font/inter</item>
-        <item name="fontFamily">@font/inter</item>
+    </style>
+
+    <!-- Centred action popups (see CenteredSheet) -->
+    <style name="ThemeOverlay.WhitelistBypass.CenteredDialog" parent="Theme.Material3.DayNight.Dialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@style/Animation.WhitelistBypass.CenteredDialog</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="android:windowMinWidthMajor">0%</item>
+        <item name="android:windowMinWidthMinor">0%</item>
+        <item name="colorPrimary">@color/accent_emerald</item>
+    </style>
+
+    <!-- Popup buttons: 8dp corners like the rest of the app, not M3 pills -->
+    <style name="Widget.WhitelistBypass.PopupButton" parent="Widget.Material3.Button">
+        <item name="cornerRadius">8dp</item>
+    </style>
+    <style name="Widget.WhitelistBypass.PopupButton.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="cornerRadius">8dp</item>
+    </style>
+    <style name="Widget.WhitelistBypass.PopupButton.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="cornerRadius">8dp</item>
+    </style>
+
+    <style name="Animation.WhitelistBypass.CenteredDialog" parent="">
+        <item name="android:windowEnterAnimation">@anim/popup_in</item>
+        <item name="android:windowExitAnimation">@anim/popup_out</item>
     </style>
 
     <style name="ThemeOverlay.WhitelistBypass.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
@@ -50,7 +76,7 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginBottom">6dp</item>
-        <item name="android:fontFamily">monospace</item>
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
         <item name="android:letterSpacing">0.16</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:textColor">@color/ink_3</item>
@@ -61,7 +87,7 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">@drawable/bg_input</item>
-        <item name="android:fontFamily">monospace</item>
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
         <item name="android:padding">12dp</item>
         <item name="android:textColor">@color/ink</item>
         <item name="android:textColorHint">@color/ink_3</item>
@@ -91,7 +117,7 @@
     <style name="StatLabel">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:fontFamily">monospace</item>
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
         <item name="android:letterSpacing">0.1</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:textColor">@color/ink_3</item>
@@ -102,18 +128,28 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">2dp</item>
-        <item name="android:fontFamily">monospace</item>
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
         <item name="android:textColor">@color/ink</item>
         <item name="android:textSize">15sp</item>
         <item name="android:textStyle">bold</item>
     </style>
 
     <!-- Compact session-metric value above the connect button (screen 1b). -->
+    <!-- Connected-card stat values: UI face, not mono -->
+    <style name="ConnStatValue">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textFontWeight">500</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
     <style name="RouteStatValue">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">4dp</item>
-        <item name="android:fontFamily">monospace</item>
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
         <item name="android:textColor">@color/ink</item>
         <item name="android:textSize">17sp</item>
     </style>

@@ -2,7 +2,6 @@
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/panel_bg"
     android:clipToPadding="false"
     android:fillViewport="true">
 
@@ -14,10 +13,9 @@
         android:paddingTop="2dp"
         android:paddingBottom="22dp">
 
-        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal" />
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="16dp" />
 
         <TextView
             android:id="@+id/sheetTitle"
@@ -35,7 +33,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:ellipsize="end"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/jetbrains_mono"
             android:maxLines="1"
             android:textColor="@color/ink_3"
             android:textSize="11sp"

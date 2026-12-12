@@ -3,7 +3,7 @@ package cc.cors.connect.api
 import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Log
-import bypass.whitelist.App
+import cc.cors.connect.app.App
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket

@@ -5,15 +5,15 @@
     android:id="@+id/callRow"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="5dp"
+    android:layout_marginBottom="4dp"
     android:background="@drawable/bg_destination_card"
     android:foreground="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="13dp"
-    android:paddingVertical="9dp">
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="7dp">
 
     <View
         android:id="@+id/rowStatusDot"
@@ -54,7 +54,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/jetbrains_mono"
             android:maxLines="1"
             android:textColor="@color/ink_3"
             android:textSize="10sp" />
@@ -65,12 +65,51 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/jetbrains_mono"
             android:letterSpacing="0.08"
             android:maxLines="1"
             android:textAllCaps="true"
             android:textColor="@color/row_ink_34"
             android:textSize="9sp" />
+
+        <!-- Node load bar (Xray rows, from the panel's node-load feed) -->
+        <LinearLayout
+            android:id="@+id/rowLoadRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:fontFamily="@font/jetbrains_mono"
+                android:text="@string/node_load_label"
+                android:textColor="@color/ink_3"
+                android:textSize="9sp" />
+
+            <ProgressBar
+                android:id="@+id/rowLoadBar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="2dp"
+                android:max="100"
+                android:progressBackgroundTint="@color/hair_strong" />
+
+            <TextView
+                android:id="@+id/rowLoadPercent"
+                android:layout_width="34dp"
+                android:gravity="end"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="@font/jetbrains_mono"
+                android:textColor="@color/ink_3"
+                android:textSize="9sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <TextView
@@ -78,7 +117,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:fontFamily="monospace"
+        android:fontFamily="@font/jetbrains_mono"
         android:letterSpacing="0.06"
         android:textColor="@color/ink_3"
         android:textSize="10sp" />

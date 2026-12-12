@@ -3,8 +3,8 @@ package cc.cors.connect.cors
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import bypass.whitelist.BuildConfig
-import bypass.whitelist.util.Prefs
+import cc.cors.connect.app.BuildConfig
+import cc.cors.connect.app.util.Prefs
 
 /**
  * Acquires and stores the Telegram WebApp `initData` needed by the claim flow.
@@ -18,7 +18,7 @@ import bypass.whitelist.util.Prefs
  * Activity's intent handling to ingest it.
  *
  * NOTE: the App Link host is intentionally *not* tied to the configurable API
- * server URL ([bypass.whitelist.util.Prefs.corsBaseUrl]). The bot always
+ * server URL ([cc.cors.connect.app.util.Prefs.corsBaseUrl]). The bot always
  * redirects to the fixed host declared in the manifest, so the matcher must
  * agree with the manifest + `tg-auth.html`, not with the API server.
  */

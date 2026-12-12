@@ -14,10 +14,9 @@
         android:paddingTop="2dp"
         android:paddingBottom="24dp">
 
-        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal" />
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="16dp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -40,7 +39,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:layout_marginBottom="6dp"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/jetbrains_mono"
             android:letterSpacing="0.16"
             android:textAllCaps="true"
             android:text="@string/sheet_field_name"
@@ -71,7 +70,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:fontFamily="monospace"
+                android:fontFamily="@font/jetbrains_mono"
                 android:letterSpacing="0.16"
                 android:textAllCaps="true"
                 android:text="@string/xray_sheet_field_link"
@@ -114,7 +113,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_input"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/jetbrains_mono"
             android:hint="@string/xray_sheet_field_link_hint"
             android:inputType="textUri"
             android:padding="12dp"
@@ -140,7 +139,7 @@
 
             <Button
                 android:id="@+id/buttonCancel"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Widget.WhitelistBypass.PopupButton.Text"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -148,7 +147,7 @@
 
             <Button
                 android:id="@+id/buttonSave"
-                style="@style/Widget.Material3.Button"
+                style="@style/Widget.WhitelistBypass.PopupButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"

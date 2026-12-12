@@ -13,10 +13,9 @@
         android:paddingTop="2dp"
         android:paddingBottom="22dp">
 
-        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal" />
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="16dp" />
 
         <TextView
             android:id="@+id/sheetTitle"
@@ -41,7 +40,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:layout_marginBottom="6dp"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/jetbrains_mono"
             android:letterSpacing="0.16"
             android:textAllCaps="true"
             android:textColor="@color/ink_3"
@@ -66,7 +65,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/buttonCancel"
-                style="@style/Widget.Material3.Button.TonalButton"
+                style="@style/Widget.WhitelistBypass.PopupButton.Tonal"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -74,7 +73,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/buttonSave"
-                style="@style/Widget.Material3.Button"
+                style="@style/Widget.WhitelistBypass.PopupButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"

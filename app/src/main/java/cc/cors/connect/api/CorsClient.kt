@@ -1,11 +1,11 @@
 package cc.cors.connect.api
 
-import bypass.whitelist.App
-import bypass.whitelist.BuildConfig
-import bypass.whitelist.tunnel.TunnelServiceState
-import bypass.whitelist.util.Net
-import bypass.whitelist.util.Prefs
-import bypass.whitelist.util.SocksAuth
+import cc.cors.connect.app.App
+import cc.cors.connect.app.BuildConfig
+import cc.cors.connect.app.tunnel.TunnelServiceState
+import cc.cors.connect.app.util.Net
+import cc.cors.connect.app.util.Prefs
+import cc.cors.connect.app.util.SocksAuth
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.Inet4Address
@@ -60,6 +60,7 @@ class CorsClient(
     val isConfigured: Boolean get() = appToken.isNotBlank() && appToken != "REPLACE_WITH_WB_APP_TOKEN"
 
     // ---- endpoints -------------------------------------------------------
+
 
     fun health(): Health = Health.parse(request("GET", "/api/app/health"))
 
@@ -202,7 +203,7 @@ class CorsClient(
         val url = URL(urlStr)
         if (viaTunnel) {
             TunnelSocksAuth.install()
-            val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(Net.LOCALHOST, Prefs.activeLoopbackSocksPort.toInt()))
+            val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(Net.LOCALHOST, Prefs.xraySocksPort.toInt()))
             return listOf { url.openConnection(proxy) as HttpURLConnection }
         }
         val direct: () -> HttpURLConnection = { url.openConnection() as HttpURLConnection }
@@ -374,7 +375,7 @@ data class LoginOut(
  * Answers only SOCKS requests for the loopback proxy; everything else gets
  * no credentials.
  */
-private object TunnelSocksAuth : java.net.Authenticator() {
+internal object TunnelSocksAuth : java.net.Authenticator() {
     @Volatile private var installed = false
 
     fun install() {
