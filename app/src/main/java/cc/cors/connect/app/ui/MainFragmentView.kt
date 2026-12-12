@@ -44,6 +44,9 @@ class MainFragmentView(private val root: View) {
 
         const val CONNECT_LOG_MAX_LINES = 200
 
+        /** Ping probe failed but the server is a CDN one / currently in use — shown as "—". */
+        private const val PING_UNKNOWN = -2
+
     }
 
     private val headerSub: TextView = root.findViewById(R.id.headerSub)
@@ -408,6 +411,7 @@ class MainFragmentView(private val root: View) {
         val key = Prefs.xrayActiveServerId
         val rtt = pingCache[key] ?: return root.context.getString(R.string.ping_measuring)
         return if (rtt >= 0) root.context.getString(R.string.ping_ms, rtt)
+        else if (rtt == PING_UNKNOWN) "—"
         else root.context.getString(R.string.ping_timeout)
     }
 
@@ -874,7 +878,14 @@ class MainFragmentView(private val root: View) {
                 val fails = (pingFailStreak[key] ?: 0) + 1
                 pingFailStreak[key] = fails
                 val good = lastGoodPing[key]
-                if (fails < 2 && good != null && now - good.second <= PING_KEEP_GOOD_MS) good.first else -1
+                if (fails < 2 && good != null && now - good.second <= PING_KEEP_GOOD_MS) good.first
+                // CDN (whitelist) servers and the server we're connected through:
+                // the probe fails on some devices while the connection works —
+                // show "—" (unknown, -2) instead of a false timeout, and keep
+                // them out of the "Unavailable" group.
+                else if ((server ?: currentServers.firstOrNull { it.id == key })?.let { isRestrictedBypass(it) } == true ||
+                    (heroConnected && key == Prefs.xrayActiveServerId)) PING_UNKNOWN
+                else -1
             }
             pingCache[key] = shown
             mainHandler.post {
@@ -903,6 +914,7 @@ class MainFragmentView(private val root: View) {
 
     private fun applyPingText(view: TextView, rtt: Int) {
         view.text = if (rtt >= 0) root.context.getString(R.string.ping_ms, rtt)
+                    else if (rtt == PING_UNKNOWN) "—"
                     else root.context.getString(R.string.ping_timeout)
         colorPing(view, rtt)
     }
@@ -912,7 +924,7 @@ class MainFragmentView(private val root: View) {
         routePing.text = activePingText()
         val rtt = pingCache[Prefs.xrayActiveServerId]
         routePing.setTextColor(root.context.getColor(when {
-            rtt == null -> R.color.ink_3
+            rtt == null || rtt == PING_UNKNOWN -> R.color.ink_3
             rtt < 0 -> R.color.error_red
             rtt < 150 -> R.color.ok_green
             rtt < 400 -> R.color.warn_amber
