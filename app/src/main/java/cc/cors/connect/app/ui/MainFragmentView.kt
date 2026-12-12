@@ -849,10 +849,17 @@ class MainFragmentView(private val root: View) {
                 // Fast pre-filter: a dead TCP port can't complete a handshake,
                 // so skip the (slow) throwaway core. UDP protocols (Hysteria2)
                 // can't be tcpinged — go straight to the real handshake.
-                val tcpDead = server.protocol != cc.cors.connect.app.xray.XrayProtocol.HYSTERIA2 &&
-                    measurePing(host, port) == null
+                val tcp = if (server.protocol == cc.cors.connect.app.xray.XrayProtocol.HYSTERIA2) null
+                    else measurePing(host, port)
+                val tcpDead = server.protocol != cc.cors.connect.app.xray.XrayProtocol.HYSTERIA2 && tcp == null
                 if (tcpDead) null
                 else XrayEngine.measureServerDelay(server, root.context.filesDir.resolve("xray"))
+                    // CDN (whitelist) servers: on some devices/carriers the
+                    // throwaway-core probe through Yandex CDN fails while real
+                    // connections work fine. If the CDN edge answers on TCP,
+                    // show that RTT instead of a false "timeout"; same for the
+                    // server we're connected through right now.
+                    ?: tcp?.takeIf { isRestrictedBypass(server) || (heroConnected && key == Prefs.xrayActiveServerId) }
             } else measurePing(host, port)
             val prev = pingCache[key]
             // One failed probe doesn't demote a server that answered recently:
