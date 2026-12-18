@@ -100,9 +100,10 @@ class SparklineView @JvmOverloads constructor(
         val bottom = h - grid.strokeWidth
         val plotH = bottom - top
 
-        // Grid: baseline + quarters.
-        for (i in 0..3) {
-            val y = top + plotH * i / 4f
+        // Grid: baseline + quarters (halves when the graph is low).
+        val parts = if (plotH < dp(36f)) 2 else 4
+        for (i in 0 until parts) {
+            val y = top + plotH * i / parts
             canvas.drawLine(0f, y, w, y, grid)
         }
         canvas.drawLine(0f, bottom, w, bottom, grid)

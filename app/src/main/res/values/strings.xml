@@ -293,7 +293,7 @@
     <string name="sub_section_status">Subscription</string>
     <string name="sub_loading">Loading…</string>
     <string name="sub_retry">Tap to retry</string>
-    <string name="sub_error_generic">Request failed</string>
+    <string name="sub_error_generic">That didn\'t work. Try again.</string>
     <string name="sub_none">No active subscription</string>
     <string name="sub_status_active">Subscription active</string>
     <string name="sub_status_trial">Trial</string>
@@ -314,7 +314,7 @@
     <string name="sub_topup">Top up balance</string>
     <string name="sub_balance_sub">Current balance</string>
     <string name="sub_topup_amount">Amount, ₽</string>
-    <string name="sub_topup_min">Minimum 10 ₽</string>
+    <string name="sub_topup_min">From 1 to 50,000 ₽</string>
     <string name="sub_section_links">Subscription links</string>
     <string name="sub_links_manage">My subscriptions</string>
     <string name="sub_links_manage_sub">Add or refresh a subscription by link</string>
@@ -329,9 +329,6 @@
     <string name="sub_confirm_from_balance">Charged from your balance</string>
     <string name="sub_pay">Pay</string>
     <string name="sub_done">Done</string>
-    <string name="sub_no_methods">No payment methods available</string>
-    <string name="sub_pay_method">Payment method</string>
-    <string name="sub_pay_amount">Amount %1$s</string>
     <plurals name="sub_months"><item quantity="one">%d month</item><item quantity="other">%d months</item></plurals>
     <plurals name="sub_years"><item quantity="one">%d year</item><item quantity="other">%d years</item></plurals>
     <plurals name="sub_days_plural"><item quantity="one">%d day</item><item quantity="other">%d days</item></plurals>
@@ -342,21 +339,49 @@
     <string name="sub_login_email_short">Email</string>
     <string name="sub_choose_tariff">Choose a plan</string>
     <string name="sub_renew_title">Renew your subscription</string>
-    <string name="sub_history">Top-up history</string>
-    <string name="sub_history_empty">No top-ups yet</string>
-    <string name="sub_history_pending">awaiting payment</string>
+    <string name="sub_history">History</string>
+    <string name="sub_history_empty">No payments yet</string>
     <plurals name="sub_days_left"><item quantity="one">%d day left</item><item quantity="other">%d days left</item></plurals>
     <string name="sub_devices_title">Devices</string>
     <string name="sub_devices_empty">No connected devices</string>
     <string name="sub_device_this">THIS</string>
-    <string name="sub_device_rename">Rename</string>
     <string name="sub_device_delete">Unlink device</string>
     <string name="sub_device_delete_sub">Frees a slot; the device re-links on its next connection</string>
-    <string name="sub_device_name">Name</string>
     <string name="sub_device_delete_q">Unlink “%1$s”?</string>
     <string name="sub_logout_q">Sign out?</string>
     <string name="sub_logout_sub">Your subscription and servers stay in the app</string>
     <string name="push_channel">Announcements</string>
+    <string name="sub_err_network">No connection to the server. Check the internet and try again.</string>
+    <string name="sub_err_server">Something broke on the server. Try again a little later.</string>
+    <string name="sub_err_session">Your sign-in has expired. Sign in again.</string>
+    <string name="sub_err_credentials">Wrong email or password.</string>
+    <string name="sub_err_email">Check the email address.</string>
+    <string name="sub_err_blocked">The account is blocked. Contact support.</string>
+    <string name="sub_err_google">Google didn\'t confirm the sign-in. Try again.</string>
+    <string name="sub_err_provider">The payment system didn\'t respond. Try again in a minute.</string>
+    <string name="sub_err_tariff">This plan is no longer available. Choose another one.</string>
+    <string name="sub_err_pay_unknown">The connection was lost. Check your subscription and balance before paying again.</string>
+    <string name="sub_less_than_day">Less than a day left</string>
+    <string name="sub_confirm_switch">The new plan starts right away. The days left on the current one are not carried over.</string>
+    <string name="sub_bought">Subscription paid from your balance</string>
+    <string name="sub_pay_wait">Waiting for the payment. It will show up here once the bank confirms it.</string>
+    <string name="sub_pay_wait_long">The bank hasn\'t confirmed the payment yet. It can take up to 10 minutes; the money will be credited even if you close the app.</string>
+    <string name="sub_pay_open_again">Open payment page</string>
+    <string name="sub_pay_hide">Hide</string>
+    <string name="sub_pay_done">Payment received</string>
+    <string name="sub_pay_failed">The payment didn\'t go through. If you were charged, contact support.</string>
+    <string name="sub_terms_title">Terms of service</string>
+    <string name="sub_terms_text">Accept the user agreement and the privacy policy to pay. The agreement also covers refunds.</string>
+    <string name="sub_terms_doc">Read the user agreement</string>
+    <string name="sub_privacy_doc">Read the privacy policy</string>
+    <string name="sub_terms_accept">Accept</string>
+    <string name="sub_op_deposit">Top-up</string>
+    <string name="sub_op_subscription">Subscription</string>
+    <string name="sub_op_referral">Referral bonus</string>
+    <string name="sub_op_gift">Gift</string>
+    <string name="sub_op_withdrawal">Withdrawal</string>
+    <string name="sub_op_other">Balance adjustment</string>
+    <string name="sub_devices_error">Couldn\'t load the device list</string>
     <string name="sub_continue">Continue</string>
     <string name="main_pull_hint">Pull down to refresh the list</string>
     <string name="routing_auto_title">Route table (auto)</string>

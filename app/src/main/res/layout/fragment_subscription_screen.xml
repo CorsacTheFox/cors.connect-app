@@ -130,6 +130,32 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <!-- Payment opened in the browser, waiting for the bank -->
+            <LinearLayout
+                android:id="@+id/subPayment"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_stats_card_soft"
+                android:orientation="vertical"
+                android:padding="12dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/subPaymentText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ink"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:id="@+id/subPaymentActions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal" />
+            </LinearLayout>
+
             <!-- ========== Signed in ========== -->
             <LinearLayout
                 android:id="@+id/subSignedIn"

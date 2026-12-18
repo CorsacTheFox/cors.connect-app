@@ -300,7 +300,7 @@
     <string name="sub_section_status">Подписка</string>
     <string name="sub_loading">Загрузка…</string>
     <string name="sub_retry">Нажмите, чтобы повторить</string>
-    <string name="sub_error_generic">Не удалось выполнить запрос</string>
+    <string name="sub_error_generic">Не получилось. Попробуйте ещё раз.</string>
     <string name="sub_none">Нет активной подписки</string>
     <string name="sub_status_active">Подписка активна</string>
     <string name="sub_status_trial">Пробный период</string>
@@ -321,7 +321,7 @@
     <string name="sub_topup">Пополнить баланс</string>
     <string name="sub_balance_sub">Текущий баланс</string>
     <string name="sub_topup_amount">Сумма, ₽</string>
-    <string name="sub_topup_min">Минимум 10 ₽</string>
+    <string name="sub_topup_min">От 1 до 50 000 ₽</string>
     <string name="sub_section_links">Ссылки подписок</string>
     <string name="sub_links_manage">Мои подписки</string>
     <string name="sub_links_manage_sub">Добавить или обновить подписку по ссылке</string>
@@ -336,9 +336,6 @@
     <string name="sub_confirm_from_balance">Будет списано с баланса</string>
     <string name="sub_pay">Оплатить</string>
     <string name="sub_done">Готово</string>
-    <string name="sub_no_methods">Нет доступных способов оплаты</string>
-    <string name="sub_pay_method">Способ оплаты</string>
-    <string name="sub_pay_amount">К оплате %1$s</string>
     <plurals name="sub_months"><item quantity="one">%d месяц</item><item quantity="few">%d месяца</item><item quantity="many">%d месяцев</item><item quantity="other">%d месяца</item></plurals>
     <plurals name="sub_years"><item quantity="one">%d год</item><item quantity="few">%d года</item><item quantity="many">%d лет</item><item quantity="other">%d года</item></plurals>
     <plurals name="sub_days_plural"><item quantity="one">%d день</item><item quantity="few">%d дня</item><item quantity="many">%d дней</item><item quantity="other">%d дня</item></plurals>
@@ -349,21 +346,49 @@
     <string name="sub_login_email_short">Email</string>
     <string name="sub_choose_tariff">Выберите тариф</string>
     <string name="sub_renew_title">Продлите подписку</string>
-    <string name="sub_history">История пополнений</string>
-    <string name="sub_history_empty">Пополнений пока не было</string>
-    <string name="sub_history_pending">ожидает оплаты</string>
+    <string name="sub_history">История операций</string>
+    <string name="sub_history_empty">Пополнений и покупок пока не было</string>
     <plurals name="sub_days_left"><item quantity="one">Осталось %d день</item><item quantity="few">Осталось %d дня</item><item quantity="many">Осталось %d дней</item><item quantity="other">Осталось %d дня</item></plurals>
     <string name="sub_devices_title">Устройства</string>
     <string name="sub_devices_empty">Подключённых устройств нет</string>
     <string name="sub_device_this">ЭТО</string>
-    <string name="sub_device_rename">Переименовать</string>
     <string name="sub_device_delete">Отвязать устройство</string>
     <string name="sub_device_delete_sub">Устройство освободит слот; при следующем подключении оно привяжется снова</string>
-    <string name="sub_device_name">Название</string>
     <string name="sub_device_delete_q">Отвязать «%1$s»?</string>
     <string name="sub_logout_q">Выйти из аккаунта?</string>
     <string name="sub_logout_sub">Подписка и серверы в приложении останутся</string>
     <string name="push_channel">Новости и уведомления</string>
+    <string name="sub_err_network">Нет связи с сервером. Проверьте интернет и повторите.</string>
+    <string name="sub_err_server">На сервере что-то сломалось. Попробуйте ещё раз чуть позже.</string>
+    <string name="sub_err_session">Вход устарел. Войдите ещё раз.</string>
+    <string name="sub_err_credentials">Неверная почта или пароль.</string>
+    <string name="sub_err_email">Проверьте адрес почты.</string>
+    <string name="sub_err_blocked">Аккаунт заблокирован. Напишите в поддержку.</string>
+    <string name="sub_err_google">Google не подтвердил вход. Попробуйте ещё раз.</string>
+    <string name="sub_err_provider">Платёжная система не ответила. Попробуйте ещё раз через минуту.</string>
+    <string name="sub_err_tariff">Этот тариф больше недоступен. Выберите другой.</string>
+    <string name="sub_err_pay_unknown">Связь прервалась. Прежде чем платить ещё раз, проверьте подписку и баланс.</string>
+    <string name="sub_less_than_day">Осталось меньше дня</string>
+    <string name="sub_confirm_switch">Новый тариф начнётся сразу. Оставшиеся дни текущего не переносятся.</string>
+    <string name="sub_bought">Подписка оплачена с баланса</string>
+    <string name="sub_pay_wait">Ждём оплату. Как только банк подтвердит платёж, он появится здесь.</string>
+    <string name="sub_pay_wait_long">Банк ещё не подтвердил платёж. Иногда это занимает до 10 минут. Приложение можно закрыть, деньги зачислятся сами.</string>
+    <string name="sub_pay_open_again">Открыть оплату</string>
+    <string name="sub_pay_hide">Скрыть</string>
+    <string name="sub_pay_done">Оплата прошла</string>
+    <string name="sub_pay_failed">Оплата не прошла. Если деньги списались, напишите в поддержку.</string>
+    <string name="sub_terms_title">Условия сервиса</string>
+    <string name="sub_terms_text">Чтобы оплатить, примите пользовательское соглашение и политику конфиденциальности. В соглашении описаны и правила возврата.</string>
+    <string name="sub_terms_doc">Прочитать пользовательское соглашение</string>
+    <string name="sub_privacy_doc">Прочитать политику конфиденциальности</string>
+    <string name="sub_terms_accept">Принимаю</string>
+    <string name="sub_op_deposit">Пополнение</string>
+    <string name="sub_op_subscription">Подписка</string>
+    <string name="sub_op_referral">Бонус за приглашение</string>
+    <string name="sub_op_gift">Подарок</string>
+    <string name="sub_op_withdrawal">Вывод</string>
+    <string name="sub_op_other">Корректировка</string>
+    <string name="sub_devices_error">Не удалось загрузить список устройств</string>
     <string name="sub_continue">Продолжить</string>
     <string name="main_pull_hint">Потяните вниз для обновления списка</string>
     <string name="routing_auto_title">Таблица маршрутов (авто)</string>

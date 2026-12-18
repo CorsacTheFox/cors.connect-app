@@ -6,7 +6,7 @@ plugins {
 }
 
 val versionMajor = 0
-val versionMinor = 10
+val versionMinor = 11
 val versionPatch = 0
 val versionBuild = System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 0
 

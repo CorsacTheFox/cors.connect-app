@@ -196,67 +196,23 @@
         </LinearLayout>
 
         <!-- Connected: compact panel — server row, live speed + 60 s graph,
-             one summary row (ping · session traffic · days left) and the
-             device → exit route line with protocol. -->
+             one summary row (ping · session traffic · days left) and a
+             line with the network, protocol and service check. -->
         <LinearLayout
             android:id="@+id/connectedCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/bg_destination_card_active"
             android:orientation="vertical"
             android:paddingHorizontal="12dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="10dp"
+            android:paddingBottom="8dp"
             android:visibility="gone">
 
             <FrameLayout
                 android:id="@+id/connectedServerSlot"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
-
-            <!-- device -> exit, protocol (one mono line) -->
-            <LinearLayout
-                android:id="@+id/routeExchangeRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:visibility="gone">
-                <TextView
-                    android:id="@+id/routeDeviceValue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/jetbrains_mono"
-                    android:maxLines="1"
-                    android:textColor="@color/ink_2"
-                    android:textSize="10.5sp"
-                    tools:text="LTE" />
-                <!-- Exit address is not shown (CDN hosts are meaningless to users). -->
-                <TextView
-                    android:id="@+id/routeExitValue"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:visibility="invisible"
-                    android:ellipsize="middle"
-                    android:fontFamily="@font/jetbrains_mono"
-                    android:maxLines="1"
-                    android:textColor="@color/ink_2"
-                    android:textSize="10.5sp"
-                    tools:text="185.42.7.19" />
-                <TextView
-                    android:id="@+id/routeProto"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="@font/jetbrains_mono"
-                    android:maxLines="1"
-                    android:textAllCaps="true"
-                    android:textColor="@color/ink_3"
-                    android:textSize="9.5sp"
-                    tools:text="VLESS · TCP · REALITY" />
-            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/routeStatsRow"
@@ -268,63 +224,89 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginVertical="10dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="8dp"
                     android:background="@color/hair" />
 
-                <!-- Live speed: download big, upload secondary -->
+                <!-- Live speed on the left, 60 s graph on the right. Fixed
+                     width so the graph doesn't jump with the digits. -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:baselineAligned="true"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="4dp"
-                        android:text="↓"
-                        android:textColor="@color/accent_emerald"
-                        android:textSize="18sp" />
-                    <TextView
-                        android:id="@+id/routeRx"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/jetbrains_mono"
-                        android:textColor="@color/ink"
-                        android:textFontWeight="600"
-                        android:textSize="22sp"
-                        tools:text="34.2 Mbps" />
-                    <Space
-                        android:layout_width="0dp"
-                        android:layout_height="1dp"
-                        android:layout_weight="1" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="4dp"
-                        android:text="↑"
-                        android:textColor="@color/ink_3"
-                        android:textSize="14sp" />
-                    <TextView
-                        android:id="@+id/routeTx"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/jetbrains_mono"
-                        android:textColor="@color/ink_2"
-                        android:textSize="15sp"
-                        tools:text="1.8 Mbps" />
-                </LinearLayout>
 
-                <cc.cors.connect.app.ui.SparklineView
-                    android:id="@+id/routeSpark"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:layout_marginTop="6dp" />
+                    <LinearLayout
+                        android:layout_width="132dp"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="4dp"
+                                android:includeFontPadding="false"
+                                android:text="↓"
+                                android:textColor="@color/accent_emerald"
+                                android:textSize="15sp" />
+
+                            <TextView
+                                android:id="@+id/routeRx"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/jetbrains_mono"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:textColor="@color/ink"
+                                android:textFontWeight="600"
+                                android:textSize="17sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="4dp"
+                                android:includeFontPadding="false"
+                                android:text="↑"
+                                android:textColor="@color/ink_3"
+                                android:textSize="11sp" />
+
+                            <TextView
+                                android:id="@+id/routeTx"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/jetbrains_mono"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:textColor="@color/ink_2"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <cc.cors.connect.app.ui.SparklineView
+                        android:id="@+id/routeSpark"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1" />
+                </LinearLayout>
 
                 <!-- Summary row -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:baselineAligned="false"
                     android:orientation="horizontal">
                 <LinearLayout
@@ -387,46 +369,77 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Service reachability check, inside the connected card -->
+            <!-- Network, protocol and the service check in one line -->
             <LinearLayout
-                android:id="@+id/pingRow"
+                android:id="@+id/routeExchangeRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:orientation="vertical"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:visibility="gone">
+                <TextView
+                    android:id="@+id/routeDeviceValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/jetbrains_mono"
+                    android:maxLines="1"
+                    android:textColor="@color/ink_2"
+                    android:textSize="10.5sp" />
+                <TextView
+                    android:id="@+id/routeProto"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:textAllCaps="true"
+                    android:fontFamily="@font/jetbrains_mono"
+                    android:maxLines="1"
+                    android:textColor="@color/ink_3"
+                    android:textSize="9.5sp" />
+                <!-- Exit address is not shown; kept for bindings. -->
+                <TextView
+                    android:id="@+id/routeExitValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
 
                 <LinearLayout
-                    android:id="@+id/pingButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="32dp"
-                    android:background="@drawable/bg_ping_button"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="horizontal">
+                    android:id="@+id/pingRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-                    <View
-                        android:id="@+id/pingButtonDot"
-                        android:layout_width="7dp"
-                        android:layout_height="7dp"
-                        android:layout_marginEnd="8dp"
-                        android:background="@drawable/bg_status_dot_idle" />
-
-                    <ImageView
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:layout_marginEnd="8dp"
-                        android:src="@drawable/ic_radar"
-                        app:tint="@color/ink" />
-
-                    <TextView
-                        android:id="@+id/pingButtonLabel"
+                    <LinearLayout
+                        android:id="@+id/pingButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/services_run"
-                        android:textColor="@color/ink"
-                        android:textSize="12.5sp" />
+                        android:layout_height="30dp"
+                        android:background="@drawable/bg_ping_button"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="10dp">
+
+                        <View
+                            android:id="@+id/pingButtonDot"
+                            android:layout_width="7dp"
+                            android:layout_height="7dp"
+                            android:layout_marginEnd="7dp"
+                            android:background="@drawable/bg_status_dot_idle" />
+
+                        <TextView
+                            android:id="@+id/pingButtonLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="@string/services_run"
+                            android:textColor="@color/ink"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -436,8 +449,8 @@
             android:id="@+id/routeSectionHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="6dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="4dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 

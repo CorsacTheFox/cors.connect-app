@@ -83,8 +83,7 @@ class OnboardingFragment : Fragment() {
                 pollToken = link.token
                 pollDeadline = System.currentTimeMillis() + link.expiresInSec * 1000L
                 view?.findViewById<TextView>(R.id.obAuthLabel)?.setText(R.string.sub_login_waiting)
-                openUrl("tg://resolve?domain=${link.botUsername}&start=webauth_${link.token}") ||
-                    openUrl("https://t.me/${link.botUsername}?start=webauth_${link.token}")
+                openUrl(link.telegramUrl) || openUrl(link.url)
                 schedulePoll()
             }
         }

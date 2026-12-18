@@ -423,20 +423,26 @@ object Prefs {
     val corsSignedIn: Boolean get() = corsUsername.isNotEmpty()
 
     /** Bot web-cabinet JWTs (see [cc.cors.connect.app.cabinet.CabinetApi]). */
-    var cabinetAccessToken: String
-        get() = prefs.getString(PrefsKeys.CABINET_ACCESS_TOKEN, "") ?: ""
-        set(value) = prefs.edit { putString(PrefsKeys.CABINET_ACCESS_TOKEN, value) }
+    val cabinetAccessToken: String get() = prefs.getString(PrefsKeys.CABINET_ACCESS_TOKEN, "") ?: ""
+    val cabinetRefreshToken: String get() = prefs.getString(PrefsKeys.CABINET_REFRESH_TOKEN, "") ?: ""
 
-    var cabinetRefreshToken: String
-        get() = prefs.getString(PrefsKeys.CABINET_REFRESH_TOKEN, "") ?: ""
-        set(value) = prefs.edit { putString(PrefsKeys.CABINET_REFRESH_TOKEN, value) }
+    /** Written synchronously: the previous refresh token is already void, losing the new one signs the user out. */
+    fun saveCabinetTokens(access: String, refresh: String) = prefs.edit(commit = true) {
+        putString(PrefsKeys.CABINET_ACCESS_TOKEN, access)
+        putString(PrefsKeys.CABINET_REFRESH_TOKEN, refresh)
+    }
+
+    /** Unfinished cabinet payment as JSON (see [cc.cors.connect.app.cabinet.CabinetApi.pendingPayment]). */
+    var cabinetPayment: String
+        get() = prefs.getString(PrefsKeys.CABINET_PAYMENT, "") ?: ""
+        set(value) = prefs.edit { putString(PrefsKeys.CABINET_PAYMENT, value) }
 
     /** Newest app-notify feed item already shown (see [cc.cors.connect.app.notify.PushFeed]). */
     var pushLastId: Int
         get() = prefs.getInt(PrefsKeys.PUSH_LAST_ID, 0)
         set(value) = prefs.edit { putInt(PrefsKeys.PUSH_LAST_ID, value) }
 
-    /** OAuth provider whose browser sign-in is in flight (matched on the callback). */
+    /** Provider ("google") whose browser sign-in is in flight; empty means the callback is not ours. */
     var cabinetOAuthProvider: String
         get() = prefs.getString(PrefsKeys.CABINET_OAUTH_PROVIDER, "") ?: ""
         set(value) = prefs.edit { putString(PrefsKeys.CABINET_OAUTH_PROVIDER, value) }

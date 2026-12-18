@@ -115,6 +115,7 @@ object PrefsKeys {
     const val CABINET_ACCESS_TOKEN = "cabinet_access_token"
     const val CABINET_REFRESH_TOKEN = "cabinet_refresh_token"
     const val CABINET_OAUTH_PROVIDER = "cabinet_oauth_provider"
+    const val CABINET_PAYMENT = "cabinet_payment"
     const val PUSH_LAST_ID = "push_last_id"
     const val CORS_SUBSCRIPTION_LINK = "cors_subscription_link"
     const val CORS_SERVICE_ID = "cors_service_id"

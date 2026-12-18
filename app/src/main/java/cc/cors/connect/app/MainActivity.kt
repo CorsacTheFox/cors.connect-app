@@ -747,16 +747,15 @@ class MainActivity :
             intent.action = null
             val code = data.getQueryParameter("code")
             val state = data.getQueryParameter("state")
-            val provider = Prefs.cabinetOAuthProvider
-            if (code != null && state != null && provider.isNotEmpty()) {
+            if (code != null && state != null && Prefs.cabinetOAuthProvider.isNotEmpty()) {
                 Prefs.cabinetOAuthProvider = ""
                 selectNavTab(R.id.navServers)
                 val fragment = supportFragmentManager.fragments.firstOrNull { it is SubscriptionScreenFragment } as? SubscriptionScreenFragment
                 if (fragment != null) {
-                    fragment.completeOAuth(provider, code, state, data.getQueryParameter("device_id"))
+                    fragment.completeGoogleLogin(code, state)
                 } else {
                     Thread {
-                        runCatching { cc.cors.connect.app.cabinet.CabinetApi.oauthCallback(provider, code, state, data.getQueryParameter("device_id")) }
+                        runCatching { cc.cors.connect.app.cabinet.CabinetApi.googleCallback(code, state) }
                     }.start()
                 }
             }
